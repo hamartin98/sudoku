@@ -40,7 +40,7 @@ The first frames only show a fresh game with the first empty cell selected. To c
 
 ```csharp
 // A conflict: copy the digit of a given peer into the selected (empty) cell.
-int givenPeer = Array.Find(SudokuGame.Peers[_board.Selected], peer => _game.Given[peer]);
+int givenPeer = Array.Find(_game.Layout.Peers[_board.Selected], peer => _game.Given[peer]);
 _game.SetValue(_board.Selected, _game.Values[givenPeer]);
 // Notes in the next empty cell. Add them after placing digits: a placement clears that digit
 // from its peers' notes.
@@ -49,6 +49,8 @@ _game.ToggleNote(noteCell, 3);
 _game.ToggleNote(noteCell, 7);
 AfterMove();
 ```
+
+To render a 16×16 game, put `_size.Selected = 1; StartNewGame();` before that setup.
 
 Rebuild (`dotnet build Sudoku.csproj`), render, then **remove the setup code**, rebuild again, and confirm with `git diff scripts/Main.cs` that nothing of it remains. Never leave debug setup in the game.
 

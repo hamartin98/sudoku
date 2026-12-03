@@ -54,11 +54,12 @@ public class SudokuGameTests
     {
         var game = new SudokuGame();
 
-        game.NewGame(Difficulty.Easy, new Random(3));
+        game.NewGame(SudokuLayout.Classic, Difficulty.Easy, new Random(3));
 
         Assert.Equal(Difficulty.Easy, game.Difficulty);
         Assert.Equal(game.Values.Count(value => value != 0), game.GivenCount);
-        Assert.True(TestGrids.IsValidSolution(game.Solution));
+        Assert.Same(SudokuLayout.Classic, game.Layout);
+        Assert.True(TestGrids.IsValidSolution(game.Solution, SudokuLayout.Classic));
         Assert.False(game.IsSolved);
     }
 
@@ -336,30 +337,45 @@ public class SudokuGameTests
     }
 
     [Fact]
-    public void Peers_EachCellHasTwentyDistinctPeers()
+    public void NewGame_LargeLayoutUsesSixteenValues()
     {
-        for (int cell = 0; cell < 81; cell++)
-        {
-            int[] peers = SudokuGame.Peers[cell];
-            Assert.Equal(20, peers.Length);
-            Assert.Equal(20, peers.Distinct().Count());
-            Assert.DoesNotContain(cell, peers);
-            foreach (int peer in peers)
-            {
-                Assert.Contains(cell, SudokuGame.Peers[peer]);
-            }
-        }
+        var game = new SudokuGame();
+
+        game.NewGame(SudokuLayout.Large, Difficulty.Medium, new Random(5));
+
+        Assert.Same(SudokuLayout.Large, game.Layout);
+        Assert.Equal(256, game.Values.Length);
+        Assert.Equal(256, game.Notes.Length);
+        Assert.True(TestGrids.IsValidSolution(game.Solution, SudokuLayout.Large));
+        Assert.Equal(game.Values.Count(value => value != 0), game.GivenCount);
+        Assert.False(game.CanEdit(256));
     }
 
-    [Theory]
-    [InlineData(0, 8, true)] // same row
-    [InlineData(0, 72, true)] // same column
-    [InlineData(0, 20, true)] // same box
-    [InlineData(0, 30, false)]
-    [InlineData(40, 80, false)]
-    public void ArePeers_MatchesRowColumnAndBox(int first, int second, bool expected)
+    [Fact]
+    public void LargeLayout_NotesAndPlacementUseValuesUpToSixteen()
     {
-        Assert.Equal(expected, SudokuGame.ArePeers(first, second));
-        Assert.Equal(expected, SudokuGame.ArePeers(second, first));
+        var game = new SudokuGame();
+        game.NewGame(SudokuLayout.Large, Difficulty.Easy, new Random(5));
+        int cell = Array.IndexOf(game.Values, 0);
+        int peer = Array.Find(SudokuLayout.Large.Peers[cell], other => game.Values[other] == 0);
+
+        Assert.True(game.ToggleNote(peer, 16));
+        Assert.True(game.SetValue(cell, 16));
+
+        Assert.Equal(16, game.Values[cell]);
+        Assert.Equal(0, game.Notes[peer]);
+    }
+
+    [Fact]
+    public void Load_SwitchesLayoutByGridSize()
+    {
+        var game = new SudokuGame();
+        game.NewGame(SudokuLayout.Large, Difficulty.Easy, new Random(5));
+
+        game.Load(TestGrids.Puzzle, TestGrids.Solution);
+
+        Assert.Same(SudokuLayout.Classic, game.Layout);
+        Assert.Equal(81, game.Values.Length);
+        Assert.Equal(81, game.Hinted.Length);
     }
 }

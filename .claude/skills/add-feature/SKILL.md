@@ -11,7 +11,7 @@ The project has a hard split. Rules and state live in pure C# classes that never
 
 1. **Decide where the logic goes.**
    - Per-game state or a move (a new action, a scoring rule, a new kind of mark): extend `SudokuGame`. Follow `SetValue`/`ToggleNote`/`Erase`: check `CanEdit` first, return `false` without side effects when nothing changes, and call `PushUndo()` before mutating. If the feature adds new per-cell state that undo must restore, add it to the undo tuple in `_undo` and `PushUndo()`/`Undo()`, and reset it in `Load`.
-   - Puzzle creation or solving: extend `SudokuGenerator` (grids are flat row-major `int[81]`, 0 = empty).
+   - Puzzle creation or solving: extend `SudokuGenerator` (grids are flat row-major `int[]` of `SudokuLayout.CellCount` cells, 0 = empty; 9×9 and 16×16 are both supported, so use the layout instead of hard-coding 9 or 81).
    - A separate concern (statistics, save data, settings): a new pure C# class in `scripts/` in the `Sudoku` namespace. No `using Godot;`, no Godot types (`Vector2`, `Color`, `GD.Print`…), so it stays testable.
    - Anything that needs Godot (drawing, input, nodes, files via `user://`) goes in `Main`/`SudokuBoard`, or behind a small interface the pure class receives.
 
