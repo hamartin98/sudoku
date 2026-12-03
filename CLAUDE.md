@@ -27,6 +27,17 @@ No test project, linter or CI exists. The logic classes have no Godot dependency
 - `SudokuBoard` (Godot `Control`): draws the grid in `_Draw` (highlights, conflicts, notes) and selects cells on click; it reads state from `SudokuGame` so call `QueueRedraw()` after changing it.
 - `Main` (Godot `Control`): builds the layout, timer, number pad and actions, and handles keyboard input in `_UnhandledKeyInput`. Buttons use `FocusMode.None` so arrow/number keys reach that handler instead of moving GUI focus. Every move goes through `AfterMove()` (win check + `Refresh()`).
 
+## Code style
+
+- XML doc comments are multi-line, with the tags on their own lines — never `/// <summary>Text.</summary>` on one line:
+  ```csharp
+  /// <summary>
+  /// Text.
+  /// </summary>
+  ```
+- Names (locals, parameters, loop counters, lambda parameters, fields) are at least 3 characters and meaningful: `cell`, `row`, `col`, `digit`, `random` — not `i`, `r`, `c`, `d`, `rng`.
+- Every `if`/`else` body is wrapped in `{ }`, even a single statement like `return;`. Loop bodies (`for`, `foreach`, `while`) follow the same rule.
+
 ## Configuration notes
 
 - Renderer is `mobile` (`config/features` includes `"Mobile"`); D3D12 on Windows.

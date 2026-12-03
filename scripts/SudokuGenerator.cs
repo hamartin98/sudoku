@@ -18,7 +18,9 @@ public static class SudokuGenerator
 {
 	private const int AllDigits = 0b11_1111_1110; // bits 1..9
 
-	/// <summary>Number of givens aimed for. Removal stops early if no more cells can go without losing uniqueness.</summary>
+	/// <summary>
+	/// Number of givens aimed for. Removal stops early if no more cells can go without losing uniqueness.
+	/// </summary>
 	public static int TargetClues(Difficulty difficulty) => difficulty switch
 	{
 		Difficulty.Easy => 40,
@@ -26,76 +28,94 @@ public static class SudokuGenerator
 		_ => 25,
 	};
 
-	public static (int[] Puzzle, int[] Solution) Generate(Difficulty difficulty, Random rng)
+	public static (int[] Puzzle, int[] Solution) Generate(Difficulty difficulty, Random random)
 	{
 		var solution = new int[81];
-		FillRandom(solution, 0, rng);
+		FillRandom(solution, 0, random);
 
 		var puzzle = (int[])solution.Clone();
 		int clues = 81;
 		int target = TargetClues(difficulty);
 
-		foreach (int i in Shuffled(81, rng))
+		foreach (int cell in Shuffled(81, random))
 		{
 			if (clues <= target)
+			{
 				break;
+			}
 
-			int kept = puzzle[i];
-			puzzle[i] = 0;
+			int kept = puzzle[cell];
+			puzzle[cell] = 0;
 			if (CountSolutions(puzzle, 2) == 1)
+			{
 				clues--;
+			}
 			else
-				puzzle[i] = kept;
+			{
+				puzzle[cell] = kept;
+			}
 		}
 
 		return (puzzle, solution);
 	}
 
-	/// <summary>Counts solutions of a grid, stopping once <paramref name="limit"/> is reached.</summary>
+	/// <summary>
+	/// Counts solutions of a grid, stopping once <paramref name="limit"/> is reached.
+	/// </summary>
 	public static int CountSolutions(int[] grid, int limit)
 	{
-		var g = (int[])grid.Clone();
+		var work = (int[])grid.Clone();
 		var rows = new int[9];
 		var cols = new int[9];
 		var boxes = new int[9];
 
-		for (int i = 0; i < 81; i++)
+		for (int cell = 0; cell < 81; cell++)
 		{
-			if (g[i] == 0)
+			if (work[cell] == 0)
+			{
 				continue;
-			int r = i / 9, c = i % 9, b = Box(r, c), bit = 1 << g[i];
-			if (((rows[r] | cols[c] | boxes[b]) & bit) != 0)
+			}
+			int row = cell / 9, col = cell % 9, box = Box(row, col), bit = 1 << work[cell];
+			if (((rows[row] | cols[col] | boxes[box]) & bit) != 0)
+			{
 				return 0; // givens already contradict each other
-			rows[r] |= bit;
-			cols[c] |= bit;
-			boxes[b] |= bit;
+			}
+			rows[row] |= bit;
+			cols[col] |= bit;
+			boxes[box] |= bit;
 		}
 
 		int count = 0;
-		Search(g, rows, cols, boxes, ref count, limit);
+		Search(work, rows, cols, boxes, ref count, limit);
 		return count;
 	}
 
-	private static void Search(int[] g, int[] rows, int[] cols, int[] boxes, ref int count, int limit)
+	private static void Search(int[] grid, int[] rows, int[] cols, int[] boxes, ref int count, int limit)
 	{
 		// Pick the empty cell with the fewest candidates.
 		int best = -1, bestMask = 0, bestCount = 10;
-		for (int i = 0; i < 81; i++)
+		for (int cell = 0; cell < 81; cell++)
 		{
-			if (g[i] != 0)
-				continue;
-			int r = i / 9, c = i % 9;
-			int mask = ~(rows[r] | cols[c] | boxes[Box(r, c)]) & AllDigits;
-			int n = BitOperations.PopCount((uint)mask);
-			if (n == 0)
-				return; // dead end
-			if (n < bestCount)
+			if (grid[cell] != 0)
 			{
-				best = i;
+				continue;
+			}
+			int row = cell / 9, col = cell % 9;
+			int mask = ~(rows[row] | cols[col] | boxes[Box(row, col)]) & AllDigits;
+			int candidates = BitOperations.PopCount((uint)mask);
+			if (candidates == 0)
+			{
+				return; // dead end
+			}
+			if (candidates < bestCount)
+			{
+				best = cell;
 				bestMask = mask;
-				bestCount = n;
-				if (n == 1)
+				bestCount = candidates;
+				if (candidates == 1)
+				{
 					break;
+				}
 			}
 		}
 
@@ -105,68 +125,80 @@ public static class SudokuGenerator
 			return;
 		}
 
-		int br = best / 9, bc = best % 9, bb = Box(br, bc);
+		int bestRow = best / 9, bestCol = best % 9, bestBox = Box(bestRow, bestCol);
 		while (bestMask != 0 && count < limit)
 		{
 			int bit = bestMask & -bestMask;
 			bestMask &= bestMask - 1;
 
-			g[best] = BitOperations.TrailingZeroCount(bit);
-			rows[br] |= bit;
-			cols[bc] |= bit;
-			boxes[bb] |= bit;
+			grid[best] = BitOperations.TrailingZeroCount(bit);
+			rows[bestRow] |= bit;
+			cols[bestCol] |= bit;
+			boxes[bestBox] |= bit;
 
-			Search(g, rows, cols, boxes, ref count, limit);
+			Search(grid, rows, cols, boxes, ref count, limit);
 
-			rows[br] &= ~bit;
-			cols[bc] &= ~bit;
-			boxes[bb] &= ~bit;
-			g[best] = 0;
+			rows[bestRow] &= ~bit;
+			cols[bestCol] &= ~bit;
+			boxes[bestBox] &= ~bit;
+			grid[best] = 0;
 		}
 	}
 
-	private static bool FillRandom(int[] g, int pos, Random rng)
+	private static bool FillRandom(int[] grid, int pos, Random random)
 	{
 		if (pos == 81)
-			return true;
-
-		foreach (int d in Shuffled(9, rng))
 		{
-			int digit = d + 1;
-			if (!CanPlace(g, pos, digit))
-				continue;
-			g[pos] = digit;
-			if (FillRandom(g, pos + 1, rng))
-				return true;
+			return true;
 		}
 
-		g[pos] = 0;
+		foreach (int offset in Shuffled(9, random))
+		{
+			int digit = offset + 1;
+			if (!CanPlace(grid, pos, digit))
+			{
+				continue;
+			}
+			grid[pos] = digit;
+			if (FillRandom(grid, pos + 1, random))
+			{
+				return true;
+			}
+		}
+
+		grid[pos] = 0;
 		return false;
 	}
 
-	/// <summary>True if no other cell in the row, column or box of <paramref name="index"/> holds <paramref name="digit"/>.</summary>
-	public static bool CanPlace(int[] g, int index, int digit)
+	/// <summary>
+	/// True if no other cell in the row, column or box of <paramref name="index"/> holds <paramref name="digit"/>.
+	/// </summary>
+	public static bool CanPlace(int[] grid, int index, int digit)
 	{
-		int r = index / 9, c = index % 9, br = r / 3 * 3, bc = c / 3 * 3;
-		for (int k = 0; k < 9; k++)
+		int row = index / 9, col = index % 9, boxRow = row / 3 * 3, boxCol = col / 3 * 3;
+		for (int step = 0; step < 9; step++)
 		{
-			int rowCell = r * 9 + k, colCell = k * 9 + c, boxCell = (br + k / 3) * 9 + bc + k % 3;
-			if ((rowCell != index && g[rowCell] == digit) ||
-				(colCell != index && g[colCell] == digit) ||
-				(boxCell != index && g[boxCell] == digit))
+			int rowCell = row * 9 + step, colCell = step * 9 + col, boxCell = (boxRow + step / 3) * 9 + boxCol + step % 3;
+			if ((rowCell != index && grid[rowCell] == digit) ||
+				(colCell != index && grid[colCell] == digit) ||
+				(boxCell != index && grid[boxCell] == digit))
+			{
 				return false;
+			}
 		}
 		return true;
 	}
 
-	private static int Box(int r, int c) => r / 3 * 3 + c / 3;
+	private static int Box(int row, int col) => row / 3 * 3 + col / 3;
 
-	private static int[] Shuffled(int n, Random rng)
+	private static int[] Shuffled(int length, Random random)
 	{
-		var a = new int[n];
-		for (int i = 0; i < n; i++)
-			a[i] = i;
-		rng.Shuffle(a);
-		return a;
+		var order = new int[length];
+		for (int index = 0; index < length; index++)
+		{
+			order[index] = index;
+		}
+		random.Shuffle(order);
+		return order;
 	}
 }

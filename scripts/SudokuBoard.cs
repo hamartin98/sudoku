@@ -3,7 +3,9 @@ using Godot;
 
 namespace Sudoku;
 
-/// <summary>Draws the 9x9 grid from a <see cref="SudokuGame"/> and handles cell selection by click/tap.</summary>
+/// <summary>
+/// Draws the 9x9 grid from a <see cref="SudokuGame"/> and handles cell selection by click/tap.
+/// </summary>
 public partial class SudokuBoard : Control
 {
 	private static readonly Color BoardBg = new("2a2f38");
@@ -41,14 +43,16 @@ public partial class SudokuBoard : Control
 
 	public override void _GuiInput(InputEvent @event)
 	{
-		if (@event is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mb)
-			return;
-
-		float cell = Side / 9f;
-		int c = (int)(mb.Position.X / cell), r = (int)(mb.Position.Y / cell);
-		if (r is >= 0 and < 9 && c is >= 0 and < 9)
+		if (@event is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mouseButton)
 		{
-			Select(r * 9 + c);
+			return;
+		}
+
+		float cellSize = Side / 9f;
+		int col = (int)(mouseButton.Position.X / cellSize), row = (int)(mouseButton.Position.Y / cellSize);
+		if (row is >= 0 and < 9 && col is >= 0 and < 9)
+		{
+			Select(row * 9 + col);
 			AcceptEvent();
 		}
 	}
@@ -58,69 +62,89 @@ public partial class SudokuBoard : Control
 	public override void _Draw()
 	{
 		if (Game == null)
+		{
 			return;
+		}
 
-		float side = Side, cs = side / 9f;
+		float side = Side, cellSize = side / 9f;
 		Font font = ThemeDB.FallbackFont;
-		int digitSize = Mathf.Max(8, (int)(cs * 0.62f));
-		int noteSize = Mathf.Max(6, (int)(cs * 0.26f));
+		int digitSize = Mathf.Max(8, (int)(cellSize * 0.62f));
+		int noteSize = Mathf.Max(6, (int)(cellSize * 0.26f));
 		int selectedValue = Selected >= 0 ? Game.Values[Selected] : 0;
 
 		DrawRect(new Rect2(0, 0, side, side), BoardBg);
 
-		for (int i = 0; i < 81; i++)
+		for (int cell = 0; cell < 81; cell++)
 		{
-			int r = i / 9, c = i % 9;
-			var rect = new Rect2(c * cs, r * cs, cs, cs);
-			int v = Game.Values[i];
-			bool conflict = Game.IsConflict(i);
+			int row = cell / 9, col = cell % 9;
+			var rect = new Rect2(col * cellSize, row * cellSize, cellSize, cellSize);
+			int value = Game.Values[cell];
+			bool conflict = Game.IsConflict(cell);
 
-			Color? bg = null;
-			if (Selected >= 0 && SudokuGame.ArePeers(Selected, i))
-				bg = PeerBg;
-			if (selectedValue != 0 && v == selectedValue)
-				bg = SameDigitBg;
-			if (conflict && !Game.Given[i])
-				bg = ConflictBg;
-			if (i == Selected)
-				bg = SelectedBg;
-			if (bg is Color fill)
-				DrawRect(rect, fill);
-
-			if (v != 0)
+			Color? background = null;
+			if (Selected >= 0 && SudokuGame.ArePeers(Selected, cell))
 			{
-				Color color = conflict && !Game.Given[i] ? ConflictText
-					: Game.Given[i] ? GivenText
-					: Game.Hinted[i] ? HintText
-					: UserText;
-				DrawCentered(font, rect, v.ToString(), digitSize, color);
+				background = PeerBg;
 			}
-			else if (Game.Notes[i] != 0)
+			if (selectedValue != 0 && value == selectedValue)
 			{
-				float sub = cs / 3f;
-				for (int d = 1; d <= 9; d++)
+				background = SameDigitBg;
+			}
+			if (conflict && !Game.Given[cell])
+			{
+				background = ConflictBg;
+			}
+			if (cell == Selected)
+			{
+				background = SelectedBg;
+			}
+			if (background is Color fill)
+			{
+				DrawRect(rect, fill);
+			}
+
+			if (value != 0)
+			{
+				Color color = conflict && !Game.Given[cell] ? ConflictText
+					: Game.Given[cell] ? GivenText
+					: Game.Hinted[cell] ? HintText
+					: UserText;
+				DrawCentered(font, rect, value.ToString(), digitSize, color);
+			}
+			else if (Game.Notes[cell] != 0)
+			{
+				float noteCellSize = cellSize / 3f;
+				for (int digit = 1; digit <= 9; digit++)
 				{
-					if ((Game.Notes[i] & (1 << d)) == 0)
+					if ((Game.Notes[cell] & (1 << digit)) == 0)
+					{
 						continue;
-					var subRect = new Rect2(rect.Position.X + (d - 1) % 3 * sub, rect.Position.Y + (d - 1) / 3 * sub, sub, sub);
-					DrawCentered(font, subRect, d.ToString(), noteSize, d == selectedValue ? NoteHighlight : NoteText);
+					}
+					var noteRect = new Rect2(
+						rect.Position.X + (digit - 1) % 3 * noteCellSize,
+						rect.Position.Y + (digit - 1) / 3 * noteCellSize,
+						noteCellSize,
+						noteCellSize);
+					DrawCentered(font, noteRect, digit.ToString(), noteSize, digit == selectedValue ? NoteHighlight : NoteText);
 				}
 			}
 		}
 
 		// Thin lines first, then the thick 3x3 box borders on top.
-		for (int k = 1; k < 9; k++)
+		for (int line = 1; line < 9; line++)
 		{
-			if (k % 3 == 0)
+			if (line % 3 == 0)
+			{
 				continue;
-			DrawLine(new Vector2(k * cs, 0), new Vector2(k * cs, side), ThinLine, 1f);
-			DrawLine(new Vector2(0, k * cs), new Vector2(side, k * cs), ThinLine, 1f);
+			}
+			DrawLine(new Vector2(line * cellSize, 0), new Vector2(line * cellSize, side), ThinLine, 1f);
+			DrawLine(new Vector2(0, line * cellSize), new Vector2(side, line * cellSize), ThinLine, 1f);
 		}
-		for (int k = 0; k <= 9; k += 3)
+		for (int line = 0; line <= 9; line += 3)
 		{
-			float p = Mathf.Clamp(k * cs, 1.5f, side - 1.5f);
-			DrawLine(new Vector2(p, 0), new Vector2(p, side), ThickLine, 3f);
-			DrawLine(new Vector2(0, p), new Vector2(side, p), ThickLine, 3f);
+			float pos = Mathf.Clamp(line * cellSize, 1.5f, side - 1.5f);
+			DrawLine(new Vector2(pos, 0), new Vector2(pos, side), ThickLine, 3f);
+			DrawLine(new Vector2(0, pos), new Vector2(side, pos), ThickLine, 3f);
 		}
 	}
 
