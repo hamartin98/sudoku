@@ -15,6 +15,7 @@ Requires the Godot 4.7 .NET (mono) build, available on `PATH` as `godot`, and th
 - Build C#: `dotnet build Sudoku.csproj`
 - Smoke-run without a window (prints script/scene errors): `godot --headless --path . --quit-after 120`
 - Screenshot frames for visual checks: `godot --path . --write-movie <dir>/f.png --quit-after 5` (needs a display)
+- Format C# with [CSharpier](https://csharpier.com), a local tool pinned in the root `dotnet-tools.json` (`.csharpierignore` excludes `.godot/` and `.csproj`): `dotnet tool restore`, then `dotnet csharpier format <files>` on the files you changed. Run it after every C# edit; its output (4-space indentation, 100-column wrapping) is the formatting standard.
 
 No test project, linter or CI exists. The logic classes have no Godot dependency, so they can be tested from a throwaway console project (outside this folder — the csproj globs every `.cs` under the root) that `<Compile Include>`s `scripts/SudokuGenerator.cs` and `scripts/SudokuGame.cs`.
 
@@ -28,6 +29,8 @@ No test project, linter or CI exists. The logic classes have no Godot dependency
 - `Main` (Godot `Control`): builds the layout, timer, number pad and actions, and handles keyboard input in `_UnhandledKeyInput`. Buttons use `FocusMode.None` so arrow/number keys reach that handler instead of moving GUI focus. Every move goes through `AfterMove()` (win check + `Refresh()`).
 
 ## Code style
+
+CSharpier handles layout; these rules cover what it doesn't enforce.
 
 - XML doc comments are multi-line, with the tags on their own lines — never `/// <summary>Text.</summary>` on one line:
   ```csharp
@@ -44,4 +47,4 @@ No test project, linter or CI exists. The logic classes have no Godot dependency
 - Base viewport 600×860 (portrait); stretch mode `canvas_items` with aspect `expand`: lay UI out with anchors/containers so it adapts to arbitrary aspect ratios rather than fixed pixel positions. For nodes created in code, use `SetAnchorsAndOffsetsPreset` — `SetAnchorsPreset` keeps the zero offsets and the node won't fill its parent.
 - `project.godot`, `.tscn` and `.tres` files are normally edited through the Godot editor; if editing them by hand, keep the existing format and never hand-write `uid://` values.
 - `.godot/` is the editor's cache (ignored by git) — don't edit or rely on its contents. `*.import` files next to assets are generated but are committed.
-- Files use UTF-8 and LF line endings (`.editorconfig`, `.gitattributes`).
+- Files use UTF-8 and LF line endings (`.editorconfig`, `.gitattributes`); `Sudoku.sln` keeps the BOM Visual Studio writes. CSharpier reads the `[*.cs]` indent and line-length settings from `.editorconfig`, so change formatting there, not in a CSharpier config.

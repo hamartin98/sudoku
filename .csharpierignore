@@ -1,0 +1,5 @@
+# Godot editor cache
+.godot/
+
+# Project files
+**/*.csproj

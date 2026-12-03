@@ -1,0 +1,16 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+
+# CSharpier reads these; keep them at its defaults.
+[*.cs]
+indent_style = space
+indent_size = 4
+max_line_length = 100
+
+# Visual Studio writes solution files with a BOM.
+[*.sln]
+charset = utf-8-bom
