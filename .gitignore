@@ -32,3 +32,11 @@ coveragereport/
 
 # Temporary window-size override used by the visual-check skill
 override.cfg
+
+# Android build template (Project > Install Android Build Template) and its Gradle output
+android/
+
+# Android export outputs
+*.apk
+*.aab
+*.idsig
