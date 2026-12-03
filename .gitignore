@@ -29,3 +29,6 @@ bin/
 obj/
 TestResults/
 coveragereport/
+
+# Temporary window-size override used by the visual-check skill
+override.cfg

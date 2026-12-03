@@ -14,11 +14,17 @@ Requires the Godot 4.7 .NET (mono) build, available on `PATH` as `godot`, and th
 - Run the game: `godot --path .`
 - Build C#: `dotnet build Sudoku.csproj`
 - Smoke-run without a window (prints script/scene errors): `godot --headless --path . --quit-after 120`
-- Screenshot frames for visual checks: `godot --path . --write-movie <dir>/f.png --quit-after 5` (needs a display)
+- Screenshot frames for visual checks: use the `visual-check` skill (it sets the window size through a temporary `override.cfg`; `--resolution` is ignored when writing frames).
+- `godot` on the command line does not compile C#; it runs the last assembly `dotnet build` produced. Build before any smoke run or screenshot, or you are testing old code.
 - Format C# with [CSharpier](https://csharpier.com), a local tool pinned in the root `dotnet-tools.json` (`.csharpierignore` excludes `.godot/` and `.csproj`): `dotnet tool restore`, then `dotnet csharpier format <files>` on the files you changed. Run it after every C# edit; its output (4-space indentation, 100-column wrapping) is the formatting standard.
 - Run tests: `dotnet test tests/Sudoku.Tests`
 
 Tests are xUnit in `tests/Sudoku.Tests`. The logic classes have no Godot dependency, so the test project `<Compile Include>`s `scripts/SudokuGenerator.cs` and `scripts/SudokuGame.cs` directly instead of referencing the Godot project. `Sudoku.csproj` excludes `tests/**` via `DefaultItemExcludes` (its default glob would otherwise compile the tests into the game), and `tests/.gdignore` keeps Godot from importing that folder. Tests use the fixed puzzle in `TestGrids` and seeded `Random`s, so they are deterministic. When a new logic class is added to `scripts/` and needs tests, add a `<Compile Include>` for it; anything using Godot types can't be tested this way. No linter or CI exists.
+
+## Claude Code setup
+
+- Skills in `.claude/skills/`: `add-feature` (adding gameplay end to end across the logic/UI split) and `visual-check` (rendering and inspecting frames at several window sizes).
+- `.claude/settings.json` has a `PostToolUse` hook (`.claude/hooks/csharpier-format.sh`) that runs CSharpier on every `.cs` file Claude edits or writes; it needs `jq`. You don't need to format by hand after edits, but do run it on files changed some other way.
 
 ## Architecture
 
