@@ -8,6 +8,9 @@ namespace Sudoku;
 /// </summary>
 public partial class Main : Control
 {
+    private const int OuterMargin = 16;
+    private const int ControlGap = 6;
+
     private const string HelpText =
         "Tap a cell, then a number. Keys: 1-9, arrows, Backspace, N notes, H hint, Ctrl+Z undo.";
 
@@ -20,6 +23,7 @@ public partial class Main : Control
     private Button _notesButton;
     private Label _timerLabel;
     private Label _statusLabel;
+    private VBoxContainer _actions;
 
     private double _elapsed;
     private int _shownSeconds = -1;
@@ -28,6 +32,8 @@ public partial class Main : Control
     public override void _Ready()
     {
         BuildUi();
+        Resized += UpdateControlSizes;
+        UpdateControlSizes();
         StartNewGame();
     }
 
@@ -219,6 +225,23 @@ public partial class Main : Control
 
     private static string FormatTime(int seconds) => $"{seconds / 60:00}:{seconds % 60:00}";
 
+    /// <summary>
+    /// Sizes the square digit buttons from the window: about 8% of its height, so the board keeps
+    /// most of the space, but small enough that the 3 digit columns and the 2-button-wide action
+    /// column fit across narrow windows. The action column is stretched to the pad's height.
+    /// </summary>
+    private void UpdateControlSizes()
+    {
+        float available = Size.X - 2 * OuterMargin - 3 * ControlGap;
+        float side = Mathf.Max(44f, Mathf.Min(Size.Y * 0.08f, available / 5f));
+        foreach (Button button in _digitButtons)
+        {
+            button.CustomMinimumSize = new Vector2(side, side);
+            button.AddThemeFontSizeOverride("font_size", (int)(side * 0.42f));
+        }
+        _actions.CustomMinimumSize = new Vector2(side * 2, 0);
+    }
+
     // ---------- UI construction ----------
 
     private void BuildUi()
@@ -232,7 +255,7 @@ public partial class Main : Control
         margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         foreach (string side in new[] { "left", "right", "top", "bottom" })
         {
-            margin.AddThemeConstantOverride($"margin_{side}", 16);
+            margin.AddThemeConstantOverride($"margin_{side}", OuterMargin);
         }
 
         var layout = new VBoxContainer();
@@ -283,31 +306,46 @@ public partial class Main : Control
         _board = new SudokuBoard { Game = _game };
         aspect.AddChild(_board);
 
-        // Number pad.
-        var pad = new HBoxContainer();
-        pad.AddThemeConstantOverride("separation", 6);
-        layout.AddChild(pad);
+        // Controls: number pad on the left, action column on the right, centred under the board.
+        // Button sizes are set in UpdateControlSizes.
+        var controls = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        controls.AddThemeConstantOverride("separation", ControlGap);
+        layout.AddChild(controls);
+
+        // Number pad: 3x3 grid of square buttons, 1-2-3 on the top row like a phone keypad.
+        var pad = new GridContainer { Columns = 3, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        pad.AddThemeConstantOverride("h_separation", ControlGap);
+        pad.AddThemeConstantOverride("v_separation", ControlGap);
+        controls.AddChild(pad);
         for (int digit = 1; digit <= 9; digit++)
         {
             int pressedDigit = digit;
-            var button = MakeButton(digit.ToString(), () => OnDigit(pressedDigit), expand: true);
-            button.CustomMinimumSize = new Vector2(0, 56);
-            button.AddThemeFontSizeOverride("font_size", 26);
+            var button = MakeButton(digit.ToString(), () => OnDigit(pressedDigit));
             _digitButtons[digit - 1] = button;
             pad.AddChild(button);
         }
 
-        // Actions.
-        var actions = new HBoxContainer();
-        actions.AddThemeConstantOverride("separation", 6);
-        layout.AddChild(actions);
-        actions.AddChild(MakeButton("Undo", OnUndo, expand: true));
-        actions.AddChild(MakeButton("Erase", OnErase, expand: true));
-        _notesButton = MakeButton("Notes", null, expand: true);
+        // Actions, stacked beside the number pad and stretched to its height.
+        _actions = new VBoxContainer();
+        _actions.AddThemeConstantOverride("separation", ControlGap);
+        controls.AddChild(_actions);
+        _notesButton = MakeButton("Notes", null);
         _notesButton.ToggleMode = true;
         _notesButton.Toggled += isOn => _notesButton.Text = isOn ? "Notes: ON" : "Notes";
-        actions.AddChild(_notesButton);
-        actions.AddChild(MakeButton("Hint", OnHint, expand: true));
+        foreach (
+            Button button in new[]
+            {
+                MakeButton("Undo", OnUndo),
+                MakeButton("Erase", OnErase),
+                _notesButton,
+                MakeButton("Hint", OnHint),
+            }
+        )
+        {
+            button.CustomMinimumSize = new Vector2(0, 32);
+            button.SizeFlagsVertical = SizeFlags.ExpandFill;
+            _actions.AddChild(button);
+        }
 
         _statusLabel = new Label
         {
