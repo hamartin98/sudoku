@@ -1,0 +1,36 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+A Sudoku game built with **Godot 4.7 (.NET / C#)**. The .NET assembly name is `Sudoku` (`[dotnet] project/assembly_name` in `project.godot`).
+
+## Engine and tooling
+
+Requires the Godot 4.7 .NET (mono) build, available on `PATH` as `godot`, and the .NET 10 SDK.
+
+- Open the editor: `godot --editor --path .`
+- Run the game: `godot --path .`
+- Build C#: `dotnet build Sudoku.csproj`
+- Smoke-run without a window (prints script/scene errors): `godot --headless --path . --quit-after 120`
+- Screenshot frames for visual checks: `godot --path . --write-movie <dir>/f.png --quit-after 5` (needs a display)
+
+No test project, linter or CI exists. The logic classes have no Godot dependency, so they can be tested from a throwaway console project (outside this folder — the csproj globs every `.cs` under the root) that `<Compile Include>`s `scripts/SudokuGenerator.cs` and `scripts/SudokuGame.cs`.
+
+## Architecture
+
+`scenes/Main.tscn` is just a full-rect `Control` with `scripts/Main.cs`; all UI is built in code.
+
+- `SudokuGenerator` (pure C#): grids are flat row-major `int[81]`, 0 = empty. Fills a random complete grid by backtracking, then removes cells in random order, keeping each removal only if `CountSolutions(puzzle, 2) == 1` (bitmask solver with fewest-candidates-first), so every puzzle has a unique solution. Difficulty is just the target clue count (`TargetClues`).
+- `SudokuGame` (pure C#): game state — `Values` (givens included), `Given`, `Hinted`, `Notes` (bitmask, bit d = note d), `Solution`, undo stack of full-array snapshots. Givens and hinted cells are locked (`CanEdit`). Placing a digit clears that digit from peers' notes. Solved = `Values` equals `Solution` (valid because the solution is unique).
+- `SudokuBoard` (Godot `Control`): draws the grid in `_Draw` (highlights, conflicts, notes) and selects cells on click; it reads state from `SudokuGame` so call `QueueRedraw()` after changing it.
+- `Main` (Godot `Control`): builds the layout, timer, number pad and actions, and handles keyboard input in `_UnhandledKeyInput`. Buttons use `FocusMode.None` so arrow/number keys reach that handler instead of moving GUI focus. Every move goes through `AfterMove()` (win check + `Refresh()`).
+
+## Configuration notes
+
+- Renderer is `mobile` (`config/features` includes `"Mobile"`); D3D12 on Windows.
+- Base viewport 600×860 (portrait); stretch mode `canvas_items` with aspect `expand`: lay UI out with anchors/containers so it adapts to arbitrary aspect ratios rather than fixed pixel positions. For nodes created in code, use `SetAnchorsAndOffsetsPreset` — `SetAnchorsPreset` keeps the zero offsets and the node won't fill its parent.
+- `project.godot`, `.tscn` and `.tres` files are normally edited through the Godot editor; if editing them by hand, keep the existing format and never hand-write `uid://` values.
+- `.godot/` is the editor's cache (ignored by git) — don't edit or rely on its contents. `*.import` files next to assets are generated but are committed.
+- Files use UTF-8 and LF line endings (`.editorconfig`, `.gitattributes`).
