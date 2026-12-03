@@ -1,0 +1,365 @@
+namespace Sudoku.Tests;
+
+public class SudokuGameTests
+{
+    private const int Empty = TestGrids.FirstEmpty;
+    private const int GivenCell = TestGrids.FirstGiven;
+
+    [Fact]
+    public void Load_SetsGivensAndState()
+    {
+        var game = TestGrids.NewGame();
+
+        Assert.Equal(30, game.GivenCount);
+        Assert.Equal(TestGrids.Puzzle, game.Values);
+        Assert.Equal(TestGrids.Solution, game.Solution);
+        for (int cell = 0; cell < 81; cell++)
+        {
+            Assert.Equal(TestGrids.Puzzle[cell] != 0, game.Given[cell]);
+            Assert.False(game.Hinted[cell]);
+            Assert.Equal(0, game.Notes[cell]);
+        }
+        Assert.Equal(0, game.HintsUsed);
+    }
+
+    [Fact]
+    public void Load_CopiesInputArrays()
+    {
+        var puzzle = (int[])TestGrids.Puzzle.Clone();
+        var game = new SudokuGame();
+        game.Load(puzzle, TestGrids.Solution);
+
+        puzzle[Empty] = 9;
+
+        Assert.Equal(0, game.Values[Empty]);
+    }
+
+    [Fact]
+    public void Load_ClearsPreviousGame()
+    {
+        var game = TestGrids.NewGame();
+        game.SetValue(Empty, 4);
+        game.Hint(Empty + 1, new Random(1));
+
+        game.Load(TestGrids.Puzzle, TestGrids.Solution);
+
+        Assert.Equal(TestGrids.Puzzle, game.Values);
+        Assert.Equal(0, game.HintsUsed);
+        Assert.DoesNotContain(true, game.Hinted);
+        Assert.False(game.Undo());
+    }
+
+    [Fact]
+    public void NewGame_LoadsGeneratedPuzzle()
+    {
+        var game = new SudokuGame();
+
+        game.NewGame(Difficulty.Easy, new Random(3));
+
+        Assert.Equal(Difficulty.Easy, game.Difficulty);
+        Assert.Equal(game.Values.Count(value => value != 0), game.GivenCount);
+        Assert.True(TestGrids.IsValidSolution(game.Solution));
+        Assert.False(game.IsSolved);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(81)]
+    [InlineData(GivenCell)]
+    public void CanEdit_FalseForOutOfRangeAndGivenCells(int cell)
+    {
+        Assert.False(TestGrids.NewGame().CanEdit(cell));
+    }
+
+    [Fact]
+    public void CanEdit_TrueForEmptyCell()
+    {
+        Assert.True(TestGrids.NewGame().CanEdit(Empty));
+    }
+
+    [Fact]
+    public void SetValue_PlacesDigit()
+    {
+        var game = TestGrids.NewGame();
+
+        Assert.True(game.SetValue(Empty, 4));
+
+        Assert.Equal(4, game.Values[Empty]);
+    }
+
+    [Fact]
+    public void SetValue_SameDigitAgainClearsCell()
+    {
+        var game = TestGrids.NewGame();
+        game.SetValue(Empty, 4);
+
+        Assert.True(game.SetValue(Empty, 4));
+
+        Assert.Equal(0, game.Values[Empty]);
+    }
+
+    [Fact]
+    public void SetValue_OnGivenCellDoesNothing()
+    {
+        var game = TestGrids.NewGame();
+
+        Assert.False(game.SetValue(GivenCell, 1));
+
+        Assert.Equal(5, game.Values[GivenCell]);
+        Assert.False(game.Undo());
+    }
+
+    [Fact]
+    public void SetValue_ClearsOwnNotesAndDigitFromPeerNotes()
+    {
+        var game = TestGrids.NewGame();
+        const int rowPeer = 3; // row 0
+        const int colPeer = 65; // row 7, column 2
+        const int nonPeer = 40; // centre cell, empty
+        game.ToggleNote(Empty, 1);
+        game.ToggleNote(rowPeer, 4);
+        game.ToggleNote(rowPeer, 6);
+        game.ToggleNote(colPeer, 4);
+        game.ToggleNote(nonPeer, 4);
+
+        game.SetValue(Empty, 4);
+
+        Assert.Equal(0, game.Notes[Empty]);
+        Assert.Equal(1 << 6, game.Notes[rowPeer]);
+        Assert.Equal(0, game.Notes[colPeer]);
+        Assert.Equal(1 << 4, game.Notes[nonPeer]);
+    }
+
+    [Fact]
+    public void ToggleNote_TogglesBit()
+    {
+        var game = TestGrids.NewGame();
+
+        Assert.True(game.ToggleNote(Empty, 3));
+        Assert.Equal(1 << 3, game.Notes[Empty]);
+
+        Assert.True(game.ToggleNote(Empty, 3));
+        Assert.Equal(0, game.Notes[Empty]);
+    }
+
+    [Fact]
+    public void ToggleNote_RejectedOnFilledOrGivenCell()
+    {
+        var game = TestGrids.NewGame();
+        game.SetValue(Empty, 4);
+
+        Assert.False(game.ToggleNote(Empty, 3));
+        Assert.False(game.ToggleNote(GivenCell, 3));
+        Assert.Equal(0, game.Notes[Empty]);
+    }
+
+    [Fact]
+    public void Erase_ClearsValueAndNotes()
+    {
+        var game = TestGrids.NewGame();
+        game.SetValue(Empty, 4);
+
+        Assert.True(game.Erase(Empty));
+        Assert.Equal(0, game.Values[Empty]);
+
+        game.ToggleNote(Empty, 2);
+        Assert.True(game.Erase(Empty));
+        Assert.Equal(0, game.Notes[Empty]);
+    }
+
+    [Fact]
+    public void Erase_NothingToEraseReturnsFalse()
+    {
+        var game = TestGrids.NewGame();
+
+        Assert.False(game.Erase(Empty));
+        Assert.False(game.Erase(GivenCell));
+        Assert.False(game.Undo());
+    }
+
+    [Fact]
+    public void Undo_EmptyHistoryReturnsFalse()
+    {
+        Assert.False(TestGrids.NewGame().Undo());
+    }
+
+    [Fact]
+    public void Undo_RestoresValuesAndNotesInReverseOrder()
+    {
+        var game = TestGrids.NewGame();
+        game.ToggleNote(Empty, 4);
+        game.SetValue(Empty, 4);
+        game.SetValue(Empty, 7);
+
+        Assert.True(game.Undo());
+        Assert.Equal(4, game.Values[Empty]);
+
+        Assert.True(game.Undo());
+        Assert.Equal(0, game.Values[Empty]);
+        Assert.Equal(1 << 4, game.Notes[Empty]);
+
+        Assert.True(game.Undo());
+        Assert.Equal(0, game.Notes[Empty]);
+
+        Assert.False(game.Undo());
+    }
+
+    [Fact]
+    public void Undo_RestoresPeerNotesClearedByPlacement()
+    {
+        var game = TestGrids.NewGame();
+        const int rowPeer = 3;
+        game.ToggleNote(rowPeer, 4);
+        game.SetValue(Empty, 4);
+
+        game.Undo();
+
+        Assert.Equal(1 << 4, game.Notes[rowPeer]);
+    }
+
+    [Fact]
+    public void Hint_FillsPreferredWrongCellAndLocksIt()
+    {
+        var game = TestGrids.NewGame();
+        game.SetValue(Empty, 9);
+
+        int filled = game.Hint(Empty, new Random(1));
+
+        Assert.Equal(Empty, filled);
+        Assert.Equal(TestGrids.Solution[Empty], game.Values[Empty]);
+        Assert.True(game.Hinted[Empty]);
+        Assert.False(game.CanEdit(Empty));
+        Assert.Equal(1, game.HintsUsed);
+    }
+
+    [Fact]
+    public void Hint_PicksAnotherCellWhenPreferredIsGivenOrCorrect()
+    {
+        var game = TestGrids.NewGame();
+        game.SetValue(Empty, TestGrids.Solution[Empty]);
+
+        int fromCorrect = game.Hint(Empty, new Random(1));
+        int fromGiven = game.Hint(GivenCell, new Random(1));
+
+        Assert.NotEqual(Empty, fromCorrect);
+        Assert.NotEqual(GivenCell, fromGiven);
+        Assert.Equal(TestGrids.Solution[fromCorrect], game.Values[fromCorrect]);
+        Assert.Equal(TestGrids.Solution[fromGiven], game.Values[fromGiven]);
+        Assert.Equal(2, game.HintsUsed);
+    }
+
+    [Fact]
+    public void Hint_ClearsDigitFromPeerNotes()
+    {
+        var game = TestGrids.NewGame();
+        const int rowPeer = 3;
+        game.ToggleNote(rowPeer, TestGrids.Solution[Empty]);
+
+        game.Hint(Empty, new Random(1));
+
+        Assert.Equal(0, game.Notes[rowPeer]);
+    }
+
+    [Fact]
+    public void Hint_OnSolvedGridReturnsMinusOne()
+    {
+        var game = new SudokuGame();
+        game.Load(TestGrids.Solution, TestGrids.Solution);
+
+        Assert.Equal(-1, game.Hint(0, new Random(1)));
+        Assert.Equal(0, game.HintsUsed);
+    }
+
+    [Fact]
+    public void Undo_RevertsHint()
+    {
+        var game = TestGrids.NewGame();
+        game.Hint(Empty, new Random(1));
+
+        game.Undo();
+
+        Assert.Equal(0, game.Values[Empty]);
+        Assert.False(game.Hinted[Empty]);
+        Assert.True(game.CanEdit(Empty));
+    }
+
+    [Fact]
+    public void IsConflict_DetectsDuplicateInRow()
+    {
+        var game = TestGrids.NewGame();
+
+        game.SetValue(Empty, 5); // the given in cell 0 is also 5
+
+        Assert.True(game.IsConflict(Empty));
+        Assert.True(game.IsConflict(GivenCell));
+    }
+
+    [Fact]
+    public void IsConflict_FalseForEmptyAndValidCells()
+    {
+        var game = TestGrids.NewGame();
+        game.SetValue(Empty, 4);
+
+        Assert.False(game.IsConflict(Empty));
+        Assert.False(game.IsConflict(Empty + 1));
+        Assert.False(game.IsConflict(GivenCell));
+    }
+
+    [Fact]
+    public void IsSolved_OnlyWhenEveryCellMatchesSolution()
+    {
+        var game = TestGrids.NewGame();
+        Assert.False(game.IsSolved);
+
+        for (int cell = 0; cell < 81; cell++)
+        {
+            if (game.CanEdit(cell))
+            {
+                game.SetValue(cell, TestGrids.Solution[cell]);
+            }
+        }
+        Assert.True(game.IsSolved);
+
+        game.Erase(Empty);
+        Assert.False(game.IsSolved);
+    }
+
+    [Fact]
+    public void CountPlaced_CountsGivensAndEntries()
+    {
+        var game = TestGrids.NewGame();
+        int givenFours = TestGrids.Puzzle.Count(value => value == 4);
+
+        game.SetValue(Empty, 4);
+
+        Assert.Equal(givenFours + 1, game.CountPlaced(4));
+    }
+
+    [Fact]
+    public void Peers_EachCellHasTwentyDistinctPeers()
+    {
+        for (int cell = 0; cell < 81; cell++)
+        {
+            int[] peers = SudokuGame.Peers[cell];
+            Assert.Equal(20, peers.Length);
+            Assert.Equal(20, peers.Distinct().Count());
+            Assert.DoesNotContain(cell, peers);
+            foreach (int peer in peers)
+            {
+                Assert.Contains(cell, SudokuGame.Peers[peer]);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(0, 8, true)] // same row
+    [InlineData(0, 72, true)] // same column
+    [InlineData(0, 20, true)] // same box
+    [InlineData(0, 30, false)]
+    [InlineData(40, 80, false)]
+    public void ArePeers_MatchesRowColumnAndBox(int first, int second, bool expected)
+    {
+        Assert.Equal(expected, SudokuGame.ArePeers(first, second));
+        Assert.Equal(expected, SudokuGame.ArePeers(second, first));
+    }
+}

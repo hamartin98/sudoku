@@ -16,8 +16,9 @@ Requires the Godot 4.7 .NET (mono) build, available on `PATH` as `godot`, and th
 - Smoke-run without a window (prints script/scene errors): `godot --headless --path . --quit-after 120`
 - Screenshot frames for visual checks: `godot --path . --write-movie <dir>/f.png --quit-after 5` (needs a display)
 - Format C# with [CSharpier](https://csharpier.com), a local tool pinned in the root `dotnet-tools.json` (`.csharpierignore` excludes `.godot/` and `.csproj`): `dotnet tool restore`, then `dotnet csharpier format <files>` on the files you changed. Run it after every C# edit; its output (4-space indentation, 100-column wrapping) is the formatting standard.
+- Run tests: `dotnet test tests/Sudoku.Tests`
 
-No test project, linter or CI exists. The logic classes have no Godot dependency, so they can be tested from a throwaway console project (outside this folder — the csproj globs every `.cs` under the root) that `<Compile Include>`s `scripts/SudokuGenerator.cs` and `scripts/SudokuGame.cs`.
+Tests are xUnit in `tests/Sudoku.Tests`. The logic classes have no Godot dependency, so the test project `<Compile Include>`s `scripts/SudokuGenerator.cs` and `scripts/SudokuGame.cs` directly instead of referencing the Godot project. `Sudoku.csproj` excludes `tests/**` via `DefaultItemExcludes` (its default glob would otherwise compile the tests into the game), and `tests/.gdignore` keeps Godot from importing that folder. Tests use the fixed puzzle in `TestGrids` and seeded `Random`s, so they are deterministic. When a new logic class is added to `scripts/` and needs tests, add a `<Compile Include>` for it; anything using Godot types can't be tested this way. No linter or CI exists.
 
 ## Architecture
 

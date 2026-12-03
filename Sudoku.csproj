@@ -4,5 +4,7 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <RootNamespace>Sudoku</RootNamespace>
     <Nullable>disable</Nullable>
+    <!-- The test project lives under tests/ and must not be compiled into the game. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests/**</DefaultItemExcludes>
   </PropertyGroup>
 </Project>
