@@ -13,6 +13,11 @@ public partial class Main : Control
     private const float KeyZoomStep = 1.5f;
 
     /// <summary>
+    /// Where the game in progress is kept between runs (see SaveProgress).
+    /// </summary>
+    private const string SavePath = "user://savegame.json";
+
+    /// <summary>
     /// Layouts offered in the size picker, in its item order.
     /// </summary>
     private static readonly SudokuLayout[] Layouts = [SudokuLayout.Classic, SudokuLayout.Large];
@@ -29,6 +34,7 @@ public partial class Main : Control
     private Button[] _actionButtons = [];
     private Label _timerLabel;
     private Label _statusLabel;
+    private Button _continueButton;
     private VBoxContainer _actions;
     private MarginContainer _margin;
 
@@ -41,11 +47,51 @@ public partial class Main : Control
     private int _shownSeconds = -1;
     private bool _solved;
 
+    /// <summary>
+    /// True once a game has been started or continued in this run, so there is one to save.
+    /// </summary>
+    private bool _hasGame;
+
     public override void _Ready()
     {
         BuildUi();
         Resized += OnResized;
+        // The Android back button steps back through the screens (see GoBack) instead of
+        // quitting the app straight away.
+        GetTree().QuitOnGoBack = false;
         ShowScreen(_menuScreen);
+    }
+
+    /// <summary>
+    /// Saves the game when the window is closed or, on mobile, when the app goes to the
+    /// background (it may be killed there without a close notification). The Android back
+    /// button goes back one screen, and quits from the main menu.
+    /// </summary>
+    public override void _Notification(int what)
+    {
+        if (what is (int)NotificationWMCloseRequest or (int)NotificationApplicationPaused)
+        {
+            SaveProgress();
+        }
+        else if (what == NotificationWMGoBackRequest && !GoBack())
+        {
+            SaveProgress();
+            GetTree().Quit();
+        }
+    }
+
+    /// <summary>
+    /// Returns from the game or the new game screen to the main menu (Escape, Android back).
+    /// Returns false, doing nothing, if the main menu is already shown.
+    /// </summary>
+    private bool GoBack()
+    {
+        if (_menuScreen.Visible)
+        {
+            return false;
+        }
+        ShowScreen(_menuScreen);
+        return true;
     }
 
     public override void _Process(double delta)
@@ -73,9 +119,8 @@ public partial class Main : Control
         Key code = key.Keycode;
         if (!_gameScreen.Visible)
         {
-            if (_newGameScreen.Visible && code == Key.Escape)
+            if (code == Key.Escape && GoBack())
             {
-                ShowScreen(_menuScreen);
                 GetViewport().SetInputAsHandled();
             }
             return;
@@ -85,7 +130,7 @@ public partial class Main : Control
 
         if (code == Key.Escape)
         {
-            ShowScreen(_menuScreen);
+            GoBack();
         }
         else if (code is Key.Up or Key.Down or Key.Left or Key.Right)
         {
@@ -155,11 +200,45 @@ public partial class Main : Control
         var difficulty = (Difficulty)_difficulty.Selected;
         SudokuLayout layout = Layouts[_size.Selected];
         _game.NewGame(layout, difficulty, _random);
+        EnterGame(
+            0,
+            $"New {difficulty} {layout.Size}×{layout.Size} puzzle with {_game.GivenCount} givens."
+        );
+    }
+
+    /// <summary>
+    /// Continues the game saved in <see cref="SavePath"/>. If the file is missing or unreadable
+    /// it is deleted and Continue is disabled.
+    /// </summary>
+    private void ContinueGame()
+    {
+        string json = FileAccess.FileExists(SavePath) ? FileAccess.GetFileAsString(SavePath) : "";
+        var save = SavedGame.FromJson(json);
+        if (save is null || !_game.Restore(save))
+        {
+            DeleteSave();
+            return;
+        }
+        SudokuLayout layout = _game.Layout;
+        EnterGame(
+            save.Elapsed,
+            $"Continuing a {_game.Difficulty} {layout.Size}×{layout.Size} puzzle."
+        );
+    }
+
+    /// <summary>
+    /// Shows the game screen for the game just loaded into <see cref="_game"/>, with the clock
+    /// at <paramref name="elapsed"/> seconds, the zoom reset and the first empty cell selected.
+    /// </summary>
+    private void EnterGame(double elapsed, string status)
+    {
+        SudokuLayout layout = _game.Layout;
         if (_digitButtons.Length != layout.Size)
         {
             BuildPad();
         }
-        _elapsed = 0;
+        _hasGame = true;
+        _elapsed = elapsed;
         _shownSeconds = -1;
         _solved = false;
         _notesButton.ButtonPressed = false;
@@ -167,11 +246,43 @@ public partial class Main : Control
         _board.ResetZoom();
         int firstEmpty = Array.IndexOf(_game.Values, 0);
         _board.Select(firstEmpty >= 0 ? firstEmpty : layout.CellCount / 2);
-        SetStatus(
-            $"New {difficulty} {layout.Size}×{layout.Size} puzzle with {_game.GivenCount} givens."
-        );
-        Refresh();
+        SetStatus(status);
         ShowScreen(_gameScreen);
+        AfterMove();
+    }
+
+    /// <summary>
+    /// Writes the current game to <see cref="SavePath"/>, or deletes the save once the game is
+    /// solved, so Continue only offers an unfinished game.
+    /// </summary>
+    private void SaveProgress()
+    {
+        if (!_hasGame)
+        {
+            return;
+        }
+        if (_solved)
+        {
+            DeleteSave();
+            return;
+        }
+        using var file = FileAccess.Open(SavePath, FileAccess.ModeFlags.Write);
+        if (file is null)
+        {
+            GD.PushWarning($"Could not save the game: {FileAccess.GetOpenError()}");
+            return;
+        }
+        file.StoreString(_game.Save(_elapsed).ToJson());
+        _continueButton.Disabled = false;
+    }
+
+    private void DeleteSave()
+    {
+        if (FileAccess.FileExists(SavePath))
+        {
+            DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(SavePath));
+        }
+        _continueButton.Disabled = true;
     }
 
     /// <summary>
@@ -180,6 +291,10 @@ public partial class Main : Control
     /// </summary>
     private void ShowScreen(Control screen)
     {
+        if (_gameScreen.Visible && screen != _gameScreen)
+        {
+            SaveProgress();
+        }
         _menuScreen.Visible = screen == _menuScreen;
         _newGameScreen.Visible = screen == _newGameScreen;
         _gameScreen.Visible = screen == _gameScreen;
@@ -251,6 +366,7 @@ public partial class Main : Control
                 $"Solved in {FormatTime((int)_elapsed)} with {hints}! Open the menu to play again."
             );
         }
+        SaveProgress();
         Refresh();
     }
 
@@ -462,12 +578,15 @@ public partial class Main : Control
 
     /// <summary>
     /// The main menu: the title and a column of Continue, New game and Settings buttons, centred.
-    /// Continue and Settings have no action yet.
+    /// Continue resumes the saved game and is disabled when there is none; Settings has no action
+    /// yet.
     /// </summary>
     private Control BuildMenuScreen()
     {
         VBoxContainer column = MakeMenuColumn("Sudoku", 48);
-        column.AddChild(MakeMenuButton("Continue", null));
+        _continueButton = MakeMenuButton("Continue", ContinueGame);
+        _continueButton.Disabled = !FileAccess.FileExists(SavePath);
+        column.AddChild(_continueButton);
         column.AddChild(MakeMenuButton("New game", () => ShowScreen(_newGameScreen)));
         column.AddChild(MakeMenuButton("Settings", null));
         return WrapCentered(column);

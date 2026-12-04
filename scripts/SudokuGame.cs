@@ -57,6 +57,49 @@ public class SudokuGame
         _undo.Clear();
     }
 
+    /// <summary>
+    /// Captures the game, with <paramref name="elapsed"/> seconds played, so it can be written to
+    /// disk and continued with <see cref="Restore"/>. The arrays are copies.
+    /// </summary>
+    public SavedGame Save(double elapsed)
+    {
+        int[] puzzle = new int[Layout.CellCount];
+        for (int cell = 0; cell < Layout.CellCount; cell++)
+        {
+            puzzle[cell] = Given[cell] ? Values[cell] : 0;
+        }
+        return new SavedGame
+        {
+            Difficulty = Difficulty,
+            Puzzle = puzzle,
+            Solution = (int[])Solution.Clone(),
+            Values = (int[])Values.Clone(),
+            Notes = (int[])Notes.Clone(),
+            Hinted = (bool[])Hinted.Clone(),
+            HintsUsed = HintsUsed,
+            Elapsed = elapsed,
+        };
+    }
+
+    /// <summary>
+    /// Continues a game captured by <see cref="Save"/>, with an empty undo history. Returns false
+    /// and leaves the current game unchanged if <paramref name="save"/> is not valid.
+    /// </summary>
+    public bool Restore(SavedGame save)
+    {
+        if (!save.IsValid())
+        {
+            return false;
+        }
+        Load(save.Puzzle, save.Solution);
+        Values = (int[])save.Values.Clone();
+        Notes = (int[])save.Notes.Clone();
+        Hinted = (bool[])save.Hinted.Clone();
+        HintsUsed = save.HintsUsed;
+        Difficulty = save.Difficulty;
+        return true;
+    }
+
     public bool CanEdit(int cell)
     {
         return cell >= 0 && cell < Layout.CellCount && !Given[cell] && !Hinted[cell];
