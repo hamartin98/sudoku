@@ -1,7 +1,17 @@
+using System;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Sudoku;
+
+/// <summary>
+/// The app's colour scheme.
+/// </summary>
+public enum ColorTheme
+{
+    Dark,
+    Light,
+}
 
 /// <summary>
 /// The player's settings as they are written to disk. Pure C# (no Godot types); <c>Main</c> does
@@ -13,6 +23,12 @@ public sealed class GameSettings
     /// Show every wrong digit as soon as it is entered, instead of only after Check.
     /// </summary>
     public bool AutoCheck { get; set; }
+
+    /// <summary>
+    /// The colour scheme, written by name (<c>"Dark"</c>, <c>"Light"</c>).
+    /// </summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<ColorTheme>))]
+    public ColorTheme Theme { get; set; }
 
     public string ToJson()
     {
@@ -27,8 +43,13 @@ public sealed class GameSettings
     {
         try
         {
-            return JsonSerializer.Deserialize(json, GameSettingsJsonContext.Default.GameSettings)
-                ?? new GameSettings();
+            GameSettings settings = JsonSerializer.Deserialize(
+                json,
+                GameSettingsJsonContext.Default.GameSettings
+            );
+            return settings is not null && Enum.IsDefined(settings.Theme)
+                ? settings
+                : new GameSettings();
         }
         catch (JsonException)
         {

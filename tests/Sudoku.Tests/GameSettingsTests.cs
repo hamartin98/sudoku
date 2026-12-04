@@ -3,19 +3,31 @@ namespace Sudoku.Tests;
 public class GameSettingsTests
 {
     [Fact]
-    public void Defaults_AutoCheckOff()
+    public void Defaults_AutoCheckOffAndDarkTheme()
     {
-        Assert.False(new GameSettings().AutoCheck);
+        var settings = new GameSettings();
+
+        Assert.False(settings.AutoCheck);
+        Assert.Equal(ColorTheme.Dark, settings.Theme);
     }
 
     [Fact]
     public void Json_RoundTrips()
     {
-        var settings = new GameSettings { AutoCheck = true };
+        var settings = new GameSettings { AutoCheck = true, Theme = ColorTheme.Light };
 
         GameSettings read = GameSettings.FromJson(settings.ToJson());
 
         Assert.True(read.AutoCheck);
+        Assert.Equal(ColorTheme.Light, read.Theme);
+    }
+
+    [Fact]
+    public void ToJson_WritesThemeByName()
+    {
+        string json = new GameSettings { Theme = ColorTheme.Light }.ToJson();
+
+        Assert.Contains("\"Light\"", json);
     }
 
     [Theory]
@@ -23,17 +35,23 @@ public class GameSettingsTests
     [InlineData("not json")]
     [InlineData("null")]
     [InlineData("{\"AutoCheck\": 3}")]
+    [InlineData("{\"AutoCheck\": true, \"Theme\": \"Purple\"}")]
+    [InlineData("{\"AutoCheck\": true, \"Theme\": 7}")]
     public void FromJson_BadText_ReturnsDefaults(string json)
     {
         GameSettings settings = GameSettings.FromJson(json);
 
         Assert.NotNull(settings);
         Assert.False(settings.AutoCheck);
+        Assert.Equal(ColorTheme.Dark, settings.Theme);
     }
 
     [Fact]
     public void FromJson_MissingSetting_KeepsDefault()
     {
-        Assert.False(GameSettings.FromJson("{}").AutoCheck);
+        GameSettings settings = GameSettings.FromJson("{}");
+
+        Assert.False(settings.AutoCheck);
+        Assert.Equal(ColorTheme.Dark, settings.Theme);
     }
 }

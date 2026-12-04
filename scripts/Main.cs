@@ -43,6 +43,7 @@ public partial class Main : Control
     private Button _continueButton;
     private VBoxContainer _actions;
     private MarginContainer _margin;
+    private ColorRect _background;
 
     // Screens: children of _margin, one visible at a time (see ShowScreen).
     private Control _menuScreen;
@@ -318,6 +319,28 @@ public partial class Main : Control
         _board.QueueRedraw();
     }
 
+    private void OnThemeSelected(long index)
+    {
+        _settings.Theme = (ColorTheme)index;
+        SaveSettings();
+        ApplyTheme();
+    }
+
+    /// <summary>
+    /// Colours the background, the controls and the board with the palette of the theme in the
+    /// settings.
+    /// </summary>
+    private void ApplyTheme()
+    {
+        var palette = Palette.For(_settings.Theme);
+        Theme = palette.BuildTheme();
+        _background.Color = palette.Background;
+        _notesButton.AddThemeColorOverride("icon_pressed_color", palette.Accent);
+        _notesButton.AddThemeColorOverride("icon_hover_pressed_color", palette.Accent);
+        _board.Palette = palette;
+        _board.QueueRedraw();
+    }
+
     private void DeleteSave()
     {
         if (FileAccess.FileExists(SavePath))
@@ -546,9 +569,10 @@ public partial class Main : Control
 
     private void BuildUi()
     {
-        var background = new ColorRect { Color = new Color("1e2229") };
-        AddChild(background);
-        background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        // Colours are set in ApplyTheme.
+        _background = new ColorRect();
+        AddChild(_background);
+        _background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 
         // Margins are set in ApplySafeArea.
         _margin = new MarginContainer();
@@ -618,8 +642,6 @@ public partial class Main : Control
         controls.AddChild(_actions);
         _notesButton = MakeIconButton("notes", "Notes (N)", null);
         _notesButton.ToggleMode = true;
-        _notesButton.AddThemeColorOverride("icon_pressed_color", new Color("ffd479"));
-        _notesButton.AddThemeColorOverride("icon_hover_pressed_color", new Color("ffd479"));
         _actionButtons =
         [
             MakeIconButton("undo", "Undo (Ctrl+Z)", OnUndo),
@@ -642,6 +664,7 @@ public partial class Main : Control
             CustomMinimumSize = new Vector2(0, 48),
         };
         layout.AddChild(_statusLabel);
+        ApplyTheme();
     }
 
     /// <summary>
@@ -706,12 +729,25 @@ public partial class Main : Control
     }
 
     /// <summary>
-    /// The settings screen: an Auto-check toggle, saved as soon as it changes, and a button that
-    /// returns to the main menu.
+    /// The settings screen: a theme picker and an Auto-check toggle, saved as soon as they change,
+    /// and a button that returns to the main menu.
     /// </summary>
     private Control BuildSettingsScreen()
     {
         VBoxContainer column = MakeMenuColumn("Settings", 36);
+
+        var options = new GridContainer { Columns = 2 };
+        options.AddThemeConstantOverride("h_separation", 16);
+        column.AddChild(options);
+        OptionButton theme = MakeMenuPicker();
+        foreach (ColorTheme option in Enum.GetValues<ColorTheme>())
+        {
+            theme.AddItem(option.ToString(), (int)option);
+        }
+        theme.Selected = (int)_settings.Theme;
+        theme.ItemSelected += OnThemeSelected;
+        options.AddChild(MakeMenuLabel("Theme"));
+        options.AddChild(theme);
 
         var autoCheck = new CheckButton
         {

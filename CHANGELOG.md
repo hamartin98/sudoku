@@ -4,6 +4,10 @@ Versions follow [Semantic Versioning](https://semver.org): a new feature raises 
 version, a fix alone raises the patch version. Each entry starts with `## <version>`, newest
 first; the top entry must match `config/version` in `project.godot`.
 
+## 0.7.0
+
+- Light theme next to the dark one, chosen on the settings screen.
+
 ## 0.6.0
 
 - Check button (`C`) marks the wrong digits on the board until they are changed.
