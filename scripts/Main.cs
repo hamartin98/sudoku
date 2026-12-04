@@ -11,9 +11,6 @@ public partial class Main : Control
     private const int OuterMargin = 16;
     private const int ControlGap = 6;
 
-    private const string HelpText =
-        "Tap a cell, then a number. Keys: {0}, arrows, Backspace, N notes, H hint, Ctrl+Z undo.";
-
     /// <summary>
     /// Layouts offered in the size picker, in its item order.
     /// </summary>
@@ -140,10 +137,8 @@ public partial class Main : Control
 
         int firstEmpty = Array.IndexOf(_game.Values, 0);
         _board.Select(firstEmpty >= 0 ? firstEmpty : layout.CellCount / 2);
-        string keys = layout.Size == 9 ? "1-9" : "0-9, A-F";
         SetStatus(
-            $"New {difficulty} {layout.Size}×{layout.Size} puzzle with {_game.GivenCount} givens. "
-                + string.Format(HelpText, keys)
+            $"New {difficulty} {layout.Size}×{layout.Size} puzzle with {_game.GivenCount} givens."
         );
         Refresh();
     }
