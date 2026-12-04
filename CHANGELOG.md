@@ -4,6 +4,15 @@ Versions follow [Semantic Versioning](https://semver.org): a new feature raises 
 version, a fix alone raises the patch version. Each entry starts with `## <version>`, newest
 first; the top entry must match `config/version` in `project.godot`.
 
+## 0.8.0
+
+- Six difficulty levels instead of three: Beginner, Easy, Medium, Hard, Expert and Master.
+- Difficulty now depends on the solving techniques a puzzle needs, not on how many numbers
+  are given: Beginner needs only hidden singles, Easy naked singles, Medium locked candidates
+  and pairs, Hard triples and X-Wings, Expert Swordfish and XY-Wings, and Master more than that.
+- The screen no longer freezes while a new puzzle is made; Start shows "Generating…" instead.
+- A game saved by an earlier version may show a different difficulty name when continued.
+
 ## 0.7.0
 
 - Light theme next to the dark one, chosen on the settings screen.

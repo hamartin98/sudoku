@@ -44,27 +44,69 @@ public class SudokuGeneratorTests
                 Assert.Equal(solution[cell], puzzle[cell]);
             }
         }
-        Assert.Equal(1, SudokuGenerator.CountSolutions(puzzle, 2));
+        // A puzzle the logic solver finishes has one solution; brute force on a near-minimal
+        // 16×16 grid can take minutes, so it is only the fallback.
+        Assert.True(
+            new LogicSolver(puzzle).Solve(Technique.XYWing)
+                || SudokuGenerator.CountSolutions(puzzle, 2) == 1
+        );
         int clues = puzzle.Count(value => value != 0);
-        Assert.InRange(clues, SudokuGenerator.TargetClues(layout, difficulty), cells - 1);
+        Assert.InRange(clues, SudokuGenerator.MinClues(layout, difficulty), cells - 1);
+        Assert.True(SudokuGenerator.Rate(puzzle) <= difficulty);
+    }
+
+    public static TheoryData<int, Difficulty> LayoutsAndDifficulties()
+    {
+        var data = new TheoryData<int, Difficulty>();
+        foreach (Difficulty difficulty in Enum.GetValues<Difficulty>())
+        {
+            data.Add(81, difficulty);
+            data.Add(256, difficulty);
+        }
+        return data;
     }
 
     [Theory]
-    [InlineData(81, Difficulty.Easy)]
-    [InlineData(81, Difficulty.Medium)]
-    [InlineData(256, Difficulty.Easy)]
-    [InlineData(256, Difficulty.Medium)]
-    [InlineData(256, Difficulty.Hard)]
-    public void Generate_ReachesTargetClues(int cells, Difficulty difficulty)
+    [MemberData(nameof(LayoutsAndDifficulties))]
+    public void Generate_RatesAsAskedDifficulty(int cells, Difficulty difficulty)
     {
         var layout = SudokuLayout.ForCells(cells);
 
         (int[] puzzle, _) = SudokuGenerator.Generate(layout, difficulty, new Random(42));
 
-        Assert.Equal(
-            SudokuGenerator.TargetClues(layout, difficulty),
-            puzzle.Count(value => value != 0)
+        Assert.Equal(difficulty, SudokuGenerator.Rate(puzzle));
+    }
+
+    [Fact]
+    public void Generate_FallsBackToHardestEasierPuzzle()
+    {
+        // With this seed no attempt at Hard needs more than Medium techniques.
+        (int[] puzzle, _) = SudokuGenerator.Generate(
+            SudokuLayout.Classic,
+            Difficulty.Hard,
+            new Random(5)
         );
+
+        Assert.Equal(Difficulty.Medium, SudokuGenerator.Rate(puzzle));
+        Assert.Equal(1, SudokuGenerator.CountSolutions(puzzle, 2));
+    }
+
+    [Theory]
+    [InlineData(81)]
+    [InlineData(256)]
+    public void Generate_EasiestLevelsKeepMinClues(int cells)
+    {
+        var layout = SudokuLayout.ForCells(cells);
+        Difficulty[] levels = [Difficulty.Beginner, Difficulty.Easy];
+        foreach (Difficulty difficulty in levels)
+        {
+            (int[] puzzle, _) = SudokuGenerator.Generate(layout, difficulty, new Random(42));
+
+            Assert.Equal(
+                SudokuGenerator.MinClues(layout, difficulty),
+                puzzle.Count(value => value != 0)
+            );
+        }
     }
 
     [Fact]
@@ -89,16 +131,67 @@ public class SudokuGeneratorTests
     [Theory]
     [InlineData(81)]
     [InlineData(256)]
-    public void TargetClues_DecreasesWithDifficulty(int cells)
+    public void MinClues_NeverRisesWithDifficulty(int cells)
     {
         var layout = SudokuLayout.ForCells(cells);
-        int easy = SudokuGenerator.TargetClues(layout, Difficulty.Easy);
-        int medium = SudokuGenerator.TargetClues(layout, Difficulty.Medium);
-        int hard = SudokuGenerator.TargetClues(layout, Difficulty.Hard);
+        Difficulty[] levels = Enum.GetValues<Difficulty>();
+        for (int index = 1; index < levels.Length; index++)
+        {
+            Assert.True(
+                SudokuGenerator.MinClues(layout, levels[index])
+                    <= SudokuGenerator.MinClues(layout, levels[index - 1])
+            );
+        }
+        Assert.True(SudokuGenerator.MinClues(layout, Difficulty.Beginner) < cells);
+        Assert.Equal(0, SudokuGenerator.MinClues(layout, Difficulty.Medium));
+    }
 
-        Assert.True(easy > medium);
-        Assert.True(medium > hard);
-        Assert.True(hard < cells);
+    [Fact]
+    public void HardestTechnique_IsRatedAsItsDifficulty()
+    {
+        foreach (Difficulty difficulty in Enum.GetValues<Difficulty>())
+        {
+            Technique technique = SudokuGenerator.HardestTechnique(difficulty);
+            Difficulty expected = difficulty == Difficulty.Master ? Difficulty.Expert : difficulty;
+            Assert.Equal(expected, SudokuGenerator.DifficultyOf(technique));
+        }
+    }
+
+    [Fact]
+    public void DifficultyOf_NeverFallsForHarderTechniques()
+    {
+        Technique[] techniques = Enum.GetValues<Technique>();
+        for (int index = 1; index < techniques.Length; index++)
+        {
+            Assert.True(
+                SudokuGenerator.DifficultyOf(techniques[index])
+                    >= SudokuGenerator.DifficultyOf(techniques[index - 1])
+            );
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(LogicSolverTests.PuzzlesByTechnique), MemberType = typeof(LogicSolverTests))]
+    public void Rate_IsTheLevelOfTheHardestTechnique(
+        Technique technique,
+        string puzzle,
+        string solution
+    )
+    {
+        Assert.Equal(
+            SudokuGenerator.DifficultyOf(technique),
+            SudokuGenerator.Rate(TestGrids.Parse(puzzle))
+        );
+        Assert.Equal(Difficulty.Beginner, SudokuGenerator.Rate(TestGrids.Parse(solution)));
+    }
+
+    [Fact]
+    public void Rate_PuzzleBeyondTheTechniquesIsMaster()
+    {
+        Assert.Equal(
+            Difficulty.Master,
+            SudokuGenerator.Rate(TestGrids.Parse(LogicSolverTests.Unsolvable))
+        );
     }
 
     [Fact]

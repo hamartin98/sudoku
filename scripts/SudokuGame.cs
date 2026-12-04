@@ -34,15 +34,16 @@ public class SudokuGame
     public void NewGame(SudokuLayout layout, Difficulty difficulty, Random random)
     {
         (int[] puzzle, int[] solution) = SudokuGenerator.Generate(layout, difficulty, random);
-        Load(puzzle, solution);
-        Difficulty = difficulty;
+        Load(puzzle, solution, difficulty);
     }
 
     /// <summary>
-    /// Starts a game on <paramref name="puzzle"/>; the layout is taken from its length.
+    /// Starts a game on <paramref name="puzzle"/>, for instance one generated off the main thread;
+    /// the layout is taken from its length.
     /// </summary>
-    public void Load(int[] puzzle, int[] solution)
+    public void Load(int[] puzzle, int[] solution, Difficulty difficulty = Difficulty.Medium)
     {
+        Difficulty = difficulty;
         Layout = SudokuLayout.ForCells(puzzle.Length);
         int cellCount = Layout.CellCount;
         Solution = (int[])solution.Clone();
@@ -98,12 +99,11 @@ public class SudokuGame
         {
             return false;
         }
-        Load(save.Puzzle, save.Solution);
+        Load(save.Puzzle, save.Solution, save.Difficulty);
         Values = (int[])save.Values.Clone();
         Notes = (int[])save.Notes.Clone();
         Hinted = (bool[])save.Hinted.Clone();
         HintsUsed = save.HintsUsed;
-        Difficulty = save.Difficulty;
         return true;
     }
 

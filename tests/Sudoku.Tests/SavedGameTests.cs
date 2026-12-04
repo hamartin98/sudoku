@@ -97,6 +97,16 @@ public class SavedGameTests
         Assert.Equal(42, save.Elapsed);
     }
 
+    [Fact]
+    public void Json_WritesDifficultyByName()
+    {
+        SudokuGame game = PlayedGame();
+
+        string json = game.Save(0).ToJson();
+
+        Assert.Contains($"\"{game.Difficulty}\"", json);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("not json")]

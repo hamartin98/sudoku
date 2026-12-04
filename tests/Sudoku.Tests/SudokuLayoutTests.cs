@@ -52,6 +52,27 @@ public class SudokuLayoutTests
     }
 
     [Theory]
+    [InlineData(81)]
+    [InlineData(256)]
+    public void Units_AreRowsThenColumnsThenBoxes(int cells)
+    {
+        var layout = SudokuLayout.ForCells(cells);
+        int size = layout.Size;
+
+        Assert.Equal(3 * size, layout.Units.Length);
+        for (int index = 0; index < size; index++)
+        {
+            Assert.All(layout.Units[index], cell => Assert.Equal(index, layout.Row(cell)));
+            Assert.All(layout.Units[size + index], cell => Assert.Equal(index, layout.Col(cell)));
+            Assert.All(
+                layout.Units[2 * size + index],
+                cell => Assert.Equal(index, layout.Box(cell))
+            );
+        }
+        Assert.All(layout.Units, unit => Assert.Equal(size, unit.Distinct().Count()));
+    }
+
+    [Theory]
     [InlineData(81, 0, 8, true)] // same row
     [InlineData(81, 0, 72, true)] // same column
     [InlineData(81, 0, 20, true)] // same box

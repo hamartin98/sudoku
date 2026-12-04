@@ -41,6 +41,12 @@ public sealed class SudokuLayout
     /// </summary>
     public int[][] Peers { get; }
 
+    /// <summary>
+    /// The cells of every row (units 0..Size-1), then every column, then every box, each in
+    /// row-major order.
+    /// </summary>
+    public int[][] Units { get; }
+
     private SudokuLayout(int boxSize)
     {
         BoxSize = boxSize;
@@ -48,6 +54,7 @@ public sealed class SudokuLayout
         CellCount = Size * Size;
         AllValues = ((1 << Size) - 1) << 1;
         Peers = BuildPeers();
+        Units = BuildUnits();
     }
 
     /// <summary>
@@ -119,5 +126,24 @@ public sealed class SudokuLayout
             peers[cell] = [.. list];
         }
         return peers;
+    }
+
+    private int[][] BuildUnits()
+    {
+        int[][] units = new int[3 * Size][];
+        for (int unit = 0; unit < units.Length; unit++)
+        {
+            units[unit] = new int[Size];
+        }
+        int[] filled = new int[3 * Size];
+        for (int cell = 0; cell < CellCount; cell++)
+        {
+            int[] owners = [Row(cell), Size + Col(cell), 2 * Size + Box(cell)];
+            foreach (int owner in owners)
+            {
+                units[owner][filled[owner]++] = cell;
+            }
+        }
+        return units;
     }
 }

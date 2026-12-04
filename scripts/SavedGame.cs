@@ -11,6 +11,10 @@ namespace Sudoku;
 /// </summary>
 public sealed class SavedGame
 {
+    /// <summary>
+    /// Written by name, so saves stay readable when levels are added or reordered.
+    /// </summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<Difficulty>))]
     public Difficulty Difficulty { get; set; }
 
     /// <summary>
