@@ -36,7 +36,7 @@ grep -iE "error|exception" "$out"/*.log
 
 ## Showing a specific state
 
-The first frames only show a fresh game with the first empty cell selected. To check something that needs input (notes, conflicts, a hint, the solved message), temporarily add setup at the end of `Main._Ready()`, for example:
+The app opens on the main menu, so the first frames only show it. To see the new game screen, add `ShowScreen(_newGameScreen);` at the end of `Main._Ready()`; to see the game, add `StartNewGame();` (it shows a fresh game with the first empty cell selected). To check something that needs input (notes, conflicts, a hint, the solved message), temporarily add setup at the end of `Main._Ready()`, for example:
 
 ```csharp
 // A conflict: copy the digit of a given peer into the selected (empty) cell.
@@ -57,7 +57,7 @@ Rebuild (`dotnet build Sudoku.csproj`), render, then **remove the setup code**, 
 ## What to look for
 
 - The board is square and fully visible at every size, with the thick 3×3 borders intact on all four edges.
-- Nothing is clipped or overlapping in the top bar (title, timer, difficulty, New game), the number pad or the action row.
+- Nothing is clipped or overlapping in the menu screens or the top bar (Menu, title, timer), the number pad or the action row.
 - The status text wraps rather than running off-screen, especially at 400 wide.
 - Digits and notes are centred in their cells and readable at the smallest board size.
 - Colours match their meaning: givens white, player entries blue, hints green, conflicts red, the selected cell and its peers highlighted.
