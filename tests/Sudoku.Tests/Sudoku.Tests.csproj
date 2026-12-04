@@ -25,6 +25,7 @@
     <Compile Include="../../scripts/SudokuGame.cs" Link="Logic/SudokuGame.cs" />
     <Compile Include="../../scripts/SudokuLayout.cs" Link="Logic/SudokuLayout.cs" />
     <Compile Include="../../scripts/BoardView.cs" Link="Logic/BoardView.cs" />
+    <Compile Include="../../scripts/SavedGame.cs" Link="Logic/SavedGame.cs" />
   </ItemGroup>
 
 </Project>
