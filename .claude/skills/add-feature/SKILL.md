@@ -42,4 +42,6 @@ The project has a hard split. Rules and state live in pure C# classes that never
    ```
    Keep line and branch coverage of the logic classes at 100%: if a branch can't be reached from a test, question whether it is needed. For anything visible, finish with the `visual-check` skill.
 
-6. **Update CLAUDE.md** if the feature changes the architecture described there (a new class, new state in `SudokuGame`, a new input path).
+6. **Bump the version.** A new feature raises the minor version (0.4.0 → 0.5.0; a fix alone raises the patch). Change `config/version` in `project.godot`, `version/code` in `export_presets.cfg` (`MAJOR*10000 + MINOR*100 + PATCH`) and add a `## <version>` entry at the top of `CHANGELOG.md`, as described under Versioning in CLAUDE.md. Bump once per branch/pull request, not per commit; `VersionTests` checks the three agree.
+
+7. **Update CLAUDE.md** if the feature changes the architecture described there (a new class, new state in `SudokuGame`, a new input path).

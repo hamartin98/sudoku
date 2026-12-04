@@ -1,0 +1,31 @@
+# Changelog
+
+Versions follow [Semantic Versioning](https://semver.org): a new feature raises the minor
+version, a fix alone raises the patch version. Each entry starts with `## <version>`, newest
+first; the top entry must match `config/version` in `project.godot`.
+
+## 0.5.0
+
+- New Sudoku app icon, with adaptive layers for Android launchers.
+
+## 0.4.0
+
+- The game in progress is saved after every move and when the app is closed or paused.
+- Continue on the main menu resumes the saved game with its time.
+
+## 0.3.0
+
+- Main menu (Continue, New game, Settings) and a new game screen with difficulty and board
+  size pickers.
+
+## 0.2.0
+
+- 16×16 puzzles (symbols 0-9 and A-F).
+- Zoom and pan on the board: mouse wheel, trackpad and two-finger pinch, `+`/`-` keys.
+- Number pad laid out as a grid, icon buttons for the actions, higher contrast.
+
+## 0.1.0
+
+- Classic 9×9 Sudoku with generated puzzles that have a unique solution, four difficulties,
+  notes, undo, erase, hints and a timer.
+- Android build, portrait orientation.
