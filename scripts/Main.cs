@@ -51,6 +51,12 @@ public partial class Main : Control
     private Control _settingsScreen;
     private Control _gameScreen;
 
+    /// <summary>
+    /// The screen the settings screen goes back to: the main menu or the game it was opened from.
+    /// </summary>
+    private Control _settingsReturnScreen;
+    private Button _settingsBackButton;
+
     private double _elapsed;
     private int _shownSeconds = -1;
     private bool _solved;
@@ -90,8 +96,9 @@ public partial class Main : Control
     }
 
     /// <summary>
-    /// Returns from the game or the new game screen to the main menu (Escape, Android back).
-    /// Returns false, doing nothing, if the main menu is already shown.
+    /// Returns from the game or the new game screen to the main menu, and from the settings
+    /// screen to where it was opened from (Escape, Android back). Returns false, doing nothing,
+    /// if the main menu is already shown.
     /// </summary>
     private bool GoBack()
     {
@@ -99,8 +106,18 @@ public partial class Main : Control
         {
             return false;
         }
-        ShowScreen(_menuScreen);
+        ShowScreen(_settingsScreen.Visible ? _settingsReturnScreen : _menuScreen);
         return true;
+    }
+
+    /// <summary>
+    /// Shows the settings screen, whose back button then returns to <paramref name="from"/>.
+    /// </summary>
+    private void OpenSettings(Control from)
+    {
+        _settingsReturnScreen = from;
+        _settingsBackButton.Text = from == _gameScreen ? "Back to game" : "Back to menu";
+        ShowScreen(_settingsScreen);
     }
 
     public override void _Process(double delta)
@@ -634,7 +651,7 @@ public partial class Main : Control
         top.AddThemeConstantOverride("separation", 10);
         layout.AddChild(top);
 
-        top.AddChild(MakeButton("Menu", () => ShowScreen(_menuScreen)));
+        top.AddChild(MakeGameMenu());
 
         var title = new Label { Text = "Sudoku", VerticalAlignment = VerticalAlignment.Center };
         title.AddThemeFontSizeOverride("font_size", 28);
@@ -720,7 +737,7 @@ public partial class Main : Control
         _continueButton.Disabled = !FileAccess.FileExists(SavePath);
         column.AddChild(_continueButton);
         column.AddChild(MakeMenuButton("New game", () => ShowScreen(_newGameScreen)));
-        column.AddChild(MakeMenuButton("Settings", () => ShowScreen(_settingsScreen)));
+        column.AddChild(MakeMenuButton("Settings", () => OpenSettings(_menuScreen)));
 
         string version = ProjectSettings.GetSetting("application/config/version").AsString();
         var versionLabel = new Label
@@ -809,8 +826,50 @@ public partial class Main : Control
             )
         );
 
-        column.AddChild(MakeMenuButton("Back to menu", () => ShowScreen(_menuScreen)));
+        // The text and target are set by OpenSettings.
+        _settingsBackButton = MakeMenuButton(
+            "Back to menu",
+            () => ShowScreen(_settingsReturnScreen)
+        );
+        column.AddChild(_settingsBackButton);
         return WrapCentered(column);
+    }
+
+    /// <summary>
+    /// The hamburger button at the top left of the game screen. Its popup opens the settings
+    /// (coming back to the game) or returns to the main menu.
+    /// </summary>
+    private MenuButton MakeGameMenu()
+    {
+        const int SettingsId = 0;
+        const int MainMenuId = 1;
+        var menu = new MenuButton
+        {
+            Icon = GD.Load<Texture2D>("res://icons/menu.svg"),
+            IconAlignment = HorizontalAlignment.Center,
+            ExpandIcon = true,
+            FocusMode = FocusModeEnum.None,
+            CustomMinimumSize = new Vector2(44, 44),
+            TooltipText = "Menu",
+            Flat = false,
+        };
+        menu.AddThemeConstantOverride("icon_max_width", 24);
+        PopupMenu popup = menu.GetPopup();
+        popup.AddThemeFontSizeOverride("font_size", 20);
+        popup.AddItem("Settings", SettingsId);
+        popup.AddItem("Back to main menu", MainMenuId);
+        popup.IdPressed += id =>
+        {
+            if (id == SettingsId)
+            {
+                OpenSettings(_gameScreen);
+            }
+            else if (id == MainMenuId)
+            {
+                ShowScreen(_menuScreen);
+            }
+        };
+        return menu;
     }
 
     private static CheckButton MakeMenuToggle(
