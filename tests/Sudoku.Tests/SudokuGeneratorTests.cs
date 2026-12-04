@@ -29,7 +29,11 @@ public class SudokuGeneratorTests
     {
         var layout = SudokuLayout.ForCells(cells);
 
-        var (puzzle, solution) = SudokuGenerator.Generate(layout, difficulty, new Random(seed));
+        (int[] puzzle, int[] solution) = SudokuGenerator.Generate(
+            layout,
+            difficulty,
+            new Random(seed)
+        );
 
         Assert.True(TestGrids.IsValidSolution(solution, layout));
         Assert.Equal(cells, puzzle.Length);
@@ -55,7 +59,7 @@ public class SudokuGeneratorTests
     {
         var layout = SudokuLayout.ForCells(cells);
 
-        var (puzzle, _) = SudokuGenerator.Generate(layout, difficulty, new Random(42));
+        (int[] puzzle, _) = SudokuGenerator.Generate(layout, difficulty, new Random(42));
 
         Assert.Equal(
             SudokuGenerator.TargetClues(layout, difficulty),
@@ -66,9 +70,17 @@ public class SudokuGeneratorTests
     [Fact]
     public void Generate_SameSeedGivesSamePuzzle()
     {
-        var layout = SudokuLayout.Classic;
-        var first = SudokuGenerator.Generate(layout, Difficulty.Medium, new Random(7));
-        var second = SudokuGenerator.Generate(layout, Difficulty.Medium, new Random(7));
+        SudokuLayout layout = SudokuLayout.Classic;
+        (int[] Puzzle, int[] Solution) first = SudokuGenerator.Generate(
+            layout,
+            Difficulty.Medium,
+            new Random(7)
+        );
+        (int[] Puzzle, int[] Solution) second = SudokuGenerator.Generate(
+            layout,
+            Difficulty.Medium,
+            new Random(7)
+        );
 
         Assert.Equal(first.Puzzle, second.Puzzle);
         Assert.Equal(first.Solution, second.Solution);
@@ -118,7 +130,7 @@ public class SudokuGeneratorTests
     [InlineData(256, 255 - 15 * 16)] // same row, last column
     public void CountSolutions_ContradictoryGivensHaveNone(int cells, int other)
     {
-        var grid = new int[cells];
+        int[] grid = new int[cells];
         grid[0] = 5;
         grid[other] = 5;
 
@@ -128,7 +140,7 @@ public class SudokuGeneratorTests
     [Fact]
     public void CountSolutions_DoesNotModifyInput()
     {
-        var grid = (int[])TestGrids.Puzzle.Clone();
+        int[] grid = (int[])TestGrids.Puzzle.Clone();
 
         SudokuGenerator.CountSolutions(grid, 2);
 
@@ -138,7 +150,7 @@ public class SudokuGeneratorTests
     [Fact]
     public void CountSolutions_UnderconstrainedGridHasSeveral()
     {
-        var grid = new int[81];
+        int[] grid = new int[81];
         Array.Copy(TestGrids.Solution, grid, 9); // only the first row given
 
         Assert.Equal(2, SudokuGenerator.CountSolutions(grid, 2));

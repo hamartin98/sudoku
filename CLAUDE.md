@@ -20,7 +20,7 @@ Requires the Godot 4.7 .NET (mono) build, available on `PATH` as `godot`, and th
 - The Godot script editor indents with tabs by default and converts a script's indentation when it saves it, which fights CSharpier's 4 spaces. In **Editor Settings → Text Editor → Behavior → Indent**, set **Type** to Spaces and **Size** to 4 (or turn off **Convert Indent on Save**). If a script suddenly shows up with tabs, run `dotnet csharpier format scripts`.
 - Run tests: `dotnet test tests/Sudoku.Tests`
 
-Tests are xUnit in `tests/Sudoku.Tests`. The logic classes have no Godot dependency, so the test project `<Compile Include>`s `scripts/SudokuGenerator.cs`, `scripts/SudokuGame.cs` and `scripts/SudokuLayout.cs` directly instead of referencing the Godot project. `Sudoku.csproj` excludes `tests/**` via `DefaultItemExcludes` (its default glob would otherwise compile the tests into the game), and `tests/.gdignore` keeps Godot from importing that folder. Tests use the fixed puzzle in `TestGrids` and seeded `Random`s, so they are deterministic. When a new logic class is added to `scripts/` and needs tests, add a `<Compile Include>` for it; anything using Godot types can't be tested this way. No linter or CI exists.
+Tests are xUnit in `tests/Sudoku.Tests`. The logic classes have no Godot dependency, so the test project `<Compile Include>`s `scripts/SudokuGenerator.cs`, `scripts/SudokuGame.cs` and `scripts/SudokuLayout.cs` directly instead of referencing the Godot project. `Sudoku.csproj` excludes `tests/**` via `DefaultItemExcludes` (its default glob would otherwise compile the tests into the game), and `tests/.gdignore` keeps Godot from importing that folder. Tests use the fixed puzzle in `TestGrids` and seeded `Random`s, so they are deterministic. When a new logic class is added to `scripts/` and needs tests, add a `<Compile Include>` for it; anything using Godot types can't be tested this way. No CI exists; style checks run as build warnings (see Code style).
 
 ## Claude Code setup
 
@@ -39,7 +39,7 @@ Tests are xUnit in `tests/Sudoku.Tests`. The logic classes have no Godot depende
 
 ## Code style
 
-Follow the C# rules in @CODE_STYLE.md (a standalone file, kept free of project specifics so it can be copied to other repositories).
+Follow the C# rules in @CODE_STYLE.md (a standalone file, kept free of project specifics so it can be copied to other repositories). The rules the compiler can check are configured in `.editorconfig` and turned into `dotnet build` warnings by `Directory.Build.props`; builds of both projects should have 0 warnings, so treat any style warning as something to fix.
 
 ## Configuration notes
 

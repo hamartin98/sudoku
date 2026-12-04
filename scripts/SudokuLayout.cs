@@ -90,7 +90,7 @@ public sealed class SudokuLayout
 
     private int[][] BuildPeers()
     {
-        var peers = new int[CellCount][];
+        int[][] peers = new int[CellCount][];
         for (int cell = 0; cell < CellCount; cell++)
         {
             List<int> list = [];
@@ -101,7 +101,7 @@ public sealed class SudokuLayout
                     list.Add(other);
                 }
             }
-            peers[cell] = list.ToArray();
+            peers[cell] = [.. list];
         }
         return peers;
     }

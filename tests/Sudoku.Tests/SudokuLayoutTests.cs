@@ -5,7 +5,7 @@ public class SudokuLayoutTests
     [Fact]
     public void Classic_Is9By9()
     {
-        var layout = SudokuLayout.Classic;
+        SudokuLayout layout = SudokuLayout.Classic;
 
         Assert.Equal(3, layout.BoxSize);
         Assert.Equal(9, layout.Size);
@@ -16,7 +16,7 @@ public class SudokuLayoutTests
     [Fact]
     public void Large_Is16By16()
     {
-        var layout = SudokuLayout.Large;
+        SudokuLayout layout = SudokuLayout.Large;
 
         Assert.Equal(4, layout.BoxSize);
         Assert.Equal(16, layout.Size);
@@ -86,7 +86,7 @@ public class SudokuLayoutTests
     [Fact]
     public void Symbols_ClassicUsesDigitsOneToNine()
     {
-        var layout = SudokuLayout.Classic;
+        SudokuLayout layout = SudokuLayout.Classic;
         for (int value = 1; value <= 9; value++)
         {
             string symbol = layout.Symbol(value);
@@ -100,7 +100,7 @@ public class SudokuLayoutTests
     [Fact]
     public void Symbols_LargeUsesHexDigits()
     {
-        var layout = SudokuLayout.Large;
+        SudokuLayout layout = SudokuLayout.Large;
         const string expected = "0123456789ABCDEF";
         for (int value = 1; value <= 16; value++)
         {

@@ -124,7 +124,7 @@ public partial class Main : Control
     private void StartNewGame()
     {
         var difficulty = (Difficulty)_difficulty.Selected;
-        var layout = Layouts[_size.Selected];
+        SudokuLayout layout = Layouts[_size.Selected];
         _game.NewGame(layout, difficulty, _random);
         if (_digitButtons.Length != layout.Size)
         {
@@ -186,7 +186,7 @@ public partial class Main : Control
             return;
         }
         _board.Select(cell);
-        var layout = _game.Layout;
+        SudokuLayout layout = _game.Layout;
         SetStatus(
             $"Hint: row {layout.Row(cell) + 1}, column {layout.Col(cell) + 1} is "
                 + $"{layout.Symbol(_game.Values[cell])}."
@@ -214,7 +214,7 @@ public partial class Main : Control
 
     private void MoveSelection(Key direction)
     {
-        var layout = _game.Layout;
+        SudokuLayout layout = _game.Layout;
         int size = layout.Size,
             cell = Math.Max(_board.Selected, 0),
             row = layout.Row(cell),
@@ -405,13 +405,13 @@ public partial class Main : Control
             _pad.RemoveChild(child);
             child.QueueFree();
         }
-        var layout = _game.Layout;
+        SudokuLayout layout = _game.Layout;
         _pad.Columns = layout.BoxSize;
         _digitButtons = new Button[layout.Size];
         for (int value = 1; value <= layout.Size; value++)
         {
             int pressedValue = value;
-            var button = MakeButton(layout.Symbol(value), () => OnDigit(pressedValue));
+            Button button = MakeButton(layout.Symbol(value), () => OnDigit(pressedValue));
             _digitButtons[value - 1] = button;
             _pad.AddChild(button);
         }
@@ -430,7 +430,7 @@ public partial class Main : Control
         {
             button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         }
-        if (onPressed != null)
+        if (onPressed is not null)
         {
             button.Pressed += onPressed;
         }
@@ -443,7 +443,7 @@ public partial class Main : Control
     /// </summary>
     private static Button MakeIconButton(string name, string tooltip, Action onPressed)
     {
-        var button = MakeButton("", onPressed);
+        Button button = MakeButton("", onPressed);
         button.Icon = GD.Load<Texture2D>($"res://icons/{name}.svg");
         button.IconAlignment = HorizontalAlignment.Center;
         button.ExpandIcon = true;

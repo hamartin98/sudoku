@@ -41,7 +41,7 @@ public static class SudokuGenerator
         filler.Run(1);
         int[] solution = filler.FirstSolution;
 
-        var puzzle = (int[])solution.Clone();
+        int[] puzzle = (int[])solution.Clone();
         int clues = layout.CellCount;
         int target = TargetClues(layout, difficulty);
 
@@ -79,7 +79,7 @@ public static class SudokuGenerator
 
     private static int[] Shuffled(int length, Random random)
     {
-        var order = new int[length];
+        int[] order = new int[length];
         for (int index = 0; index < length; index++)
         {
             order[index] = index;
@@ -216,7 +216,7 @@ public static class SudokuGenerator
 
         private int[] Candidates(int mask, int count)
         {
-            var values = new int[count];
+            int[] values = new int[count];
             for (int index = 0; index < count; index++)
             {
                 values[index] = BitOperations.TrailingZeroCount(mask);

@@ -27,7 +27,7 @@ public class SudokuGame
 
     public void NewGame(SudokuLayout layout, Difficulty difficulty, Random random)
     {
-        var (puzzle, solution) = SudokuGenerator.Generate(layout, difficulty, random);
+        (int[] puzzle, int[] solution) = SudokuGenerator.Generate(layout, difficulty, random);
         Load(puzzle, solution);
         Difficulty = difficulty;
     }

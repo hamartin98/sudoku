@@ -44,7 +44,7 @@ internal static class TestGrids
 
     public static int[] Parse(string digits)
     {
-        return digits.Select(character => character - '0').ToArray();
+        return [.. digits.Select(character => character - '0')];
     }
 
     public static SudokuGame NewGame()
@@ -63,9 +63,9 @@ internal static class TestGrids
         {
             return false;
         }
-        var rowSeen = new int[layout.Size];
-        var colSeen = new int[layout.Size];
-        var boxSeen = new int[layout.Size];
+        int[] rowSeen = new int[layout.Size];
+        int[] colSeen = new int[layout.Size];
+        int[] boxSeen = new int[layout.Size];
         for (int cell = 0; cell < layout.CellCount; cell++)
         {
             int bit = 1 << grid[cell];

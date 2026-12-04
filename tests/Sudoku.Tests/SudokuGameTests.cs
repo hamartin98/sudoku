@@ -8,7 +8,7 @@ public class SudokuGameTests
     [Fact]
     public void Load_SetsGivensAndState()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
 
         Assert.Equal(30, game.GivenCount);
         Assert.Equal(TestGrids.Puzzle, game.Values);
@@ -25,7 +25,7 @@ public class SudokuGameTests
     [Fact]
     public void Load_CopiesInputArrays()
     {
-        var puzzle = (int[])TestGrids.Puzzle.Clone();
+        int[] puzzle = (int[])TestGrids.Puzzle.Clone();
         var game = new SudokuGame();
         game.Load(puzzle, TestGrids.Solution);
 
@@ -37,7 +37,7 @@ public class SudokuGameTests
     [Fact]
     public void Load_ClearsPreviousGame()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         game.SetValue(Empty, 4);
         game.Hint(Empty + 1, new Random(1));
 
@@ -81,7 +81,7 @@ public class SudokuGameTests
     [Fact]
     public void SetValue_PlacesDigit()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
 
         Assert.True(game.SetValue(Empty, 4));
 
@@ -91,7 +91,7 @@ public class SudokuGameTests
     [Fact]
     public void SetValue_SameDigitAgainClearsCell()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         game.SetValue(Empty, 4);
 
         Assert.True(game.SetValue(Empty, 4));
@@ -102,7 +102,7 @@ public class SudokuGameTests
     [Fact]
     public void SetValue_OnGivenCellDoesNothing()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
 
         Assert.False(game.SetValue(GivenCell, 1));
 
@@ -113,7 +113,7 @@ public class SudokuGameTests
     [Fact]
     public void SetValue_ClearsOwnNotesAndDigitFromPeerNotes()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         const int rowPeer = 3; // row 0
         const int colPeer = 65; // row 7, column 2
         const int nonPeer = 40; // centre cell, empty
@@ -134,7 +134,7 @@ public class SudokuGameTests
     [Fact]
     public void ToggleNote_TogglesBit()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
 
         Assert.True(game.ToggleNote(Empty, 3));
         Assert.Equal(1 << 3, game.Notes[Empty]);
@@ -146,7 +146,7 @@ public class SudokuGameTests
     [Fact]
     public void ToggleNote_RejectedOnFilledOrGivenCell()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         game.SetValue(Empty, 4);
 
         Assert.False(game.ToggleNote(Empty, 3));
@@ -157,7 +157,7 @@ public class SudokuGameTests
     [Fact]
     public void Erase_ClearsValueAndNotes()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         game.SetValue(Empty, 4);
 
         Assert.True(game.Erase(Empty));
@@ -171,7 +171,7 @@ public class SudokuGameTests
     [Fact]
     public void Erase_NothingToEraseReturnsFalse()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
 
         Assert.False(game.Erase(Empty));
         Assert.False(game.Erase(GivenCell));
@@ -187,7 +187,7 @@ public class SudokuGameTests
     [Fact]
     public void Undo_RestoresValuesAndNotesInReverseOrder()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         game.ToggleNote(Empty, 4);
         game.SetValue(Empty, 4);
         game.SetValue(Empty, 7);
@@ -208,7 +208,7 @@ public class SudokuGameTests
     [Fact]
     public void Undo_RestoresPeerNotesClearedByPlacement()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         const int rowPeer = 3;
         game.ToggleNote(rowPeer, 4);
         game.SetValue(Empty, 4);
@@ -221,7 +221,7 @@ public class SudokuGameTests
     [Fact]
     public void Hint_FillsPreferredWrongCellAndLocksIt()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         game.SetValue(Empty, 9);
 
         int filled = game.Hint(Empty, new Random(1));
@@ -236,7 +236,7 @@ public class SudokuGameTests
     [Fact]
     public void Hint_PicksAnotherCellWhenPreferredIsGivenOrCorrect()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         game.SetValue(Empty, TestGrids.Solution[Empty]);
 
         int fromCorrect = game.Hint(Empty, new Random(1));
@@ -252,7 +252,7 @@ public class SudokuGameTests
     [Fact]
     public void Hint_ClearsDigitFromPeerNotes()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         const int rowPeer = 3;
         game.ToggleNote(rowPeer, TestGrids.Solution[Empty]);
 
@@ -274,7 +274,7 @@ public class SudokuGameTests
     [Fact]
     public void Undo_RevertsHint()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         game.Hint(Empty, new Random(1));
 
         game.Undo();
@@ -287,7 +287,7 @@ public class SudokuGameTests
     [Fact]
     public void IsConflict_DetectsDuplicateInRow()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
 
         game.SetValue(Empty, 5); // the given in cell 0 is also 5
 
@@ -298,7 +298,7 @@ public class SudokuGameTests
     [Fact]
     public void IsConflict_FalseForEmptyAndValidCells()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         game.SetValue(Empty, 4);
 
         Assert.False(game.IsConflict(Empty));
@@ -309,7 +309,7 @@ public class SudokuGameTests
     [Fact]
     public void IsSolved_OnlyWhenEveryCellMatchesSolution()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         Assert.False(game.IsSolved);
 
         for (int cell = 0; cell < 81; cell++)
@@ -328,7 +328,7 @@ public class SudokuGameTests
     [Fact]
     public void CountPlaced_CountsGivensAndEntries()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         int givenFours = TestGrids.Puzzle.Count(value => value == 4);
 
         game.SetValue(Empty, 4);

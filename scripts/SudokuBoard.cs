@@ -70,7 +70,7 @@ public partial class SudokuBoard : Control
 
     public override void _Draw()
     {
-        if (Game == null)
+        if (Game is null)
         {
             return;
         }
