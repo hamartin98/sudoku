@@ -4,6 +4,10 @@ Versions follow [Semantic Versioning](https://semver.org): a new feature raises 
 version, a fix alone raises the patch version. Each entry starts with `## <version>`, newest
 first; the top entry must match `config/version` in `project.godot`.
 
+## 0.5.0
+
+- New Sudoku app icon, with adaptive layers for Android launchers.
+
 ## 0.4.0
 
 - The game in progress is saved after every move and when the app is closed or paused.
