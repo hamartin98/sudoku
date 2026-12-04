@@ -53,28 +53,43 @@ public sealed class SudokuLayout
     /// <summary>
     /// The layout of a grid with <paramref name="cellCount"/> cells.
     /// </summary>
-    public static SudokuLayout ForCells(int cellCount) =>
-        cellCount switch
+    public static SudokuLayout ForCells(int cellCount)
+    {
+        return cellCount switch
         {
             81 => Classic,
             256 => Large,
             _ => throw new ArgumentException($"No layout has {cellCount} cells."),
         };
+    }
 
-    public int Row(int cell) => cell / Size;
+    public int Row(int cell)
+    {
+        return cell / Size;
+    }
 
-    public int Col(int cell) => cell % Size;
+    public int Col(int cell)
+    {
+        return cell % Size;
+    }
 
-    public int Box(int cell) => Row(cell) / BoxSize * BoxSize + Col(cell) / BoxSize;
+    public int Box(int cell)
+    {
+        return Row(cell) / BoxSize * BoxSize + Col(cell) / BoxSize;
+    }
 
-    public bool ArePeers(int first, int second) =>
-        Row(first) == Row(second) || Col(first) == Col(second) || Box(first) == Box(second);
+    public bool ArePeers(int first, int second)
+    {
+        return Row(first) == Row(second) || Col(first) == Col(second) || Box(first) == Box(second);
+    }
 
     /// <summary>
     /// The symbol shown for <paramref name="value"/> (1..<see cref="Size"/>).
     /// </summary>
-    public string Symbol(int value) =>
-        Size == 9 ? value.ToString() : LargeSymbols[value - 1].ToString();
+    public string Symbol(int value)
+    {
+        return Size == 9 ? value.ToString() : LargeSymbols[value - 1].ToString();
+    }
 
     /// <summary>
     /// The value a typed symbol stands for (case-insensitive), or 0 if it is not a symbol of this layout.

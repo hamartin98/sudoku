@@ -20,8 +20,9 @@ public static class SudokuGenerator
     /// <summary>
     /// Number of givens aimed for. Removal stops early if no more cells can go without losing uniqueness.
     /// </summary>
-    public static int TargetClues(SudokuLayout layout, Difficulty difficulty) =>
-        (layout.Size, difficulty) switch
+    public static int TargetClues(SudokuLayout layout, Difficulty difficulty)
+    {
+        return (layout.Size, difficulty) switch
         {
             (9, Difficulty.Easy) => 40,
             (9, Difficulty.Medium) => 32,
@@ -30,6 +31,7 @@ public static class SudokuGenerator
             (_, Difficulty.Medium) => 130,
             _ => 115,
         };
+    }
 
     public static (int[] Puzzle, int[] Solution) Generate(
         SudokuLayout layout,
@@ -141,11 +143,20 @@ public static class SudokuGenerator
             return _count;
         }
 
-        private int Row(int cell) => _layout.Row(cell);
+        private int Row(int cell)
+        {
+            return _layout.Row(cell);
+        }
 
-        private int Col(int cell) => _layout.Col(cell);
+        private int Col(int cell)
+        {
+            return _layout.Col(cell);
+        }
 
-        private int Box(int cell) => _layout.Box(cell);
+        private int Box(int cell)
+        {
+            return _layout.Box(cell);
+        }
 
         private void Mark(int cell, int bit)
         {

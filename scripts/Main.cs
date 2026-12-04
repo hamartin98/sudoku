@@ -247,9 +247,15 @@ public partial class Main : Control
         }
     }
 
-    private void SetStatus(string text) => _statusLabel.Text = text;
+    private void SetStatus(string text)
+    {
+        _statusLabel.Text = text;
+    }
 
-    private static string FormatTime(int seconds) => $"{seconds / 60:00}:{seconds % 60:00}";
+    private static string FormatTime(int seconds)
+    {
+        return $"{seconds / 60:00}:{seconds % 60:00}";
+    }
 
     /// <summary>
     /// Sizes the square digit buttons from the window: the pad takes about 24% of its height

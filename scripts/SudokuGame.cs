@@ -57,8 +57,10 @@ public class SudokuGame
         _undo.Clear();
     }
 
-    public bool CanEdit(int cell) =>
-        cell >= 0 && cell < Layout.CellCount && !Given[cell] && !Hinted[cell];
+    public bool CanEdit(int cell)
+    {
+        return cell >= 0 && cell < Layout.CellCount && !Given[cell] && !Hinted[cell];
+    }
 
     /// <summary>
     /// Places a digit; entering the digit already in the cell clears it. Returns whether anything changed.
@@ -209,6 +211,8 @@ public class SudokuGame
         }
     }
 
-    private void PushUndo() =>
+    private void PushUndo()
+    {
         _undo.Push(((int[])Values.Clone(), (int[])Notes.Clone(), (bool[])Hinted.Clone()));
+    }
 }

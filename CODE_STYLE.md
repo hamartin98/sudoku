@@ -34,6 +34,15 @@ Rules marked *(checked)* are also set in `.editorconfig` and reported as warning
 
 ## Statements
 
+- *(checked)* Methods, constructors, operators and local functions have a block body, never `=> expression`, even for one line:
+  ```csharp
+  public int Row(int cell)
+  {
+      return cell / Size;
+  }
+  ```
+  Lambdas (`button.Pressed += () => OnDigit(value);`), switch-expression arms and properties keep `=>`.
+
 - *(checked)* Every `if`/`else` body is wrapped in `{ }`, even a single statement like `return;`. Loop bodies (`for`, `foreach`, `while`) follow the same rule.
 - Check for null with `is null` / `is not null`, not `== null` / `!= null` (an overloaded `==` can change the result).
 

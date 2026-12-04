@@ -30,6 +30,17 @@ dotnet_diagnostic.IDE0301.severity = warning
 dotnet_diagnostic.IDE0303.severity = warning
 dotnet_diagnostic.IDE0305.severity = warning
 
+# Block bodies for methods, constructors, operators and local functions, never `=> expression`.
+csharp_style_expression_bodied_methods = false
+csharp_style_expression_bodied_constructors = false
+csharp_style_expression_bodied_operators = false
+csharp_style_expression_bodied_local_functions = false
+dotnet_diagnostic.IDE0021.severity = warning
+dotnet_diagnostic.IDE0022.severity = warning
+dotnet_diagnostic.IDE0023.severity = warning
+dotnet_diagnostic.IDE0024.severity = warning
+dotnet_diagnostic.IDE0061.severity = warning
+
 # Explicit access modifiers.
 dotnet_style_require_accessibility_modifiers = always
 dotnet_diagnostic.IDE0040.severity = warning
