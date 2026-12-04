@@ -23,6 +23,8 @@
   <ItemGroup>
     <Compile Include="../../scripts/SudokuGenerator.cs" Link="Logic/SudokuGenerator.cs" />
     <Compile Include="../../scripts/SudokuGame.cs" Link="Logic/SudokuGame.cs" />
+    <Compile Include="../../scripts/SudokuLayout.cs" Link="Logic/SudokuLayout.cs" />
+    <Compile Include="../../scripts/BoardView.cs" Link="Logic/BoardView.cs" />
   </ItemGroup>
 
 </Project>

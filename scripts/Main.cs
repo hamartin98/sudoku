@@ -10,20 +10,27 @@ public partial class Main : Control
 {
     private const int OuterMargin = 16;
     private const int ControlGap = 6;
+    private const float KeyZoomStep = 1.5f;
 
-    private const string HelpText =
-        "Tap a cell, then a number. Keys: 1-9, arrows, Backspace, N notes, H hint, Ctrl+Z undo.";
+    /// <summary>
+    /// Layouts offered in the size picker, in its item order.
+    /// </summary>
+    private static readonly SudokuLayout[] Layouts = [SudokuLayout.Classic, SudokuLayout.Large];
 
     private readonly SudokuGame _game = new();
     private readonly Random _random = new();
-    private readonly Button[] _digitButtons = new Button[9];
+    private Button[] _digitButtons = [];
 
     private SudokuBoard _board;
     private OptionButton _difficulty;
+    private OptionButton _size;
+    private GridContainer _pad;
     private Button _notesButton;
+    private Button[] _actionButtons = [];
     private Label _timerLabel;
     private Label _statusLabel;
     private VBoxContainer _actions;
+    private MarginContainer _margin;
 
     private double _elapsed;
     private int _shownSeconds = -1;
@@ -32,8 +39,7 @@ public partial class Main : Control
     public override void _Ready()
     {
         BuildUi();
-        Resized += UpdateControlSizes;
-        UpdateControlSizes();
+        Resized += OnResized;
         StartNewGame();
     }
 
@@ -74,17 +80,17 @@ public partial class Main : Control
         {
             OnUndo();
         }
-        else if (code is >= Key.Key1 and <= Key.Key9)
+        else if (code is Key.Plus or Key.Equal or Key.KpAdd || key.Unicode == '+')
         {
-            OnDigit((int)code - (int)Key.Key0);
+            _board.ZoomBy(KeyZoomStep);
         }
-        else if (code is >= Key.Kp1 and <= Key.Kp9)
+        else if (code is Key.Minus or Key.KpSubtract || key.Unicode == '-')
         {
-            OnDigit((int)code - (int)Key.Kp0);
+            _board.ZoomBy(1f / KeyZoomStep);
         }
-        else if (key.Unicode is >= '1' and <= '9')
+        else if (ValueOfKey(key) is var value and > 0)
         {
-            OnDigit((int)key.Unicode - '0');
+            OnDigit(value);
         }
         else if (code is Key.Backspace or Key.Delete or Key.Key0 or Key.Kp0)
         {
@@ -109,18 +115,42 @@ public partial class Main : Control
         }
     }
 
+    /// <summary>
+    /// The value a key enters in the current layout, or 0 if it is not one of its symbols.
+    /// Digit and keypad keys are read from the keycode so they work on any keyboard layout;
+    /// everything else (the letters A-F of the 16×16 grid) from the typed character.
+    /// </summary>
+    private int ValueOfKey(InputEventKey key)
+    {
+        char symbol = key.Keycode switch
+        {
+            >= Key.Key0 and <= Key.Key9 => (char)('0' + (key.Keycode - Key.Key0)),
+            >= Key.Kp0 and <= Key.Kp9 => (char)('0' + (key.Keycode - Key.Kp0)),
+            _ => (char)key.Unicode,
+        };
+        return _game.Layout.ValueOf(symbol);
+    }
+
     private void StartNewGame()
     {
         var difficulty = (Difficulty)_difficulty.Selected;
-        _game.NewGame(difficulty, _random);
+        SudokuLayout layout = Layouts[_size.Selected];
+        _game.NewGame(layout, difficulty, _random);
+        if (_digitButtons.Length != layout.Size)
+        {
+            BuildPad();
+        }
         _elapsed = 0;
         _shownSeconds = -1;
         _solved = false;
         _notesButton.ButtonPressed = false;
 
+        _board.ResetZoom();
         int firstEmpty = Array.IndexOf(_game.Values, 0);
-        _board.Select(firstEmpty >= 0 ? firstEmpty : 40);
-        SetStatus($"New {difficulty} puzzle with {_game.GivenCount} givens. {HelpText}");
+        _board.Select(firstEmpty >= 0 ? firstEmpty : layout.CellCount / 2);
+        SetStatus(
+            $"New {difficulty} {layout.Size}×{layout.Size} puzzle with {_game.GivenCount} givens."
+        );
         Refresh();
     }
 
@@ -167,7 +197,11 @@ public partial class Main : Control
             return;
         }
         _board.Select(cell);
-        SetStatus($"Hint: row {cell / 9 + 1}, column {cell % 9 + 1} is {_game.Values[cell]}.");
+        SudokuLayout layout = _game.Layout;
+        SetStatus(
+            $"Hint: row {layout.Row(cell) + 1}, column {layout.Col(cell) + 1} is "
+                + $"{layout.Symbol(_game.Values[cell])}."
+        );
         AfterMove();
     }
 
@@ -191,55 +225,109 @@ public partial class Main : Control
 
     private void MoveSelection(Key direction)
     {
-        int cell = Math.Max(_board.Selected, 0),
-            row = cell / 9,
-            col = cell % 9;
+        SudokuLayout layout = _game.Layout;
+        int size = layout.Size,
+            cell = Math.Max(_board.Selected, 0),
+            row = layout.Row(cell),
+            col = layout.Col(cell);
         switch (direction)
         {
             case Key.Up:
-                row = (row + 8) % 9;
+                row = (row + size - 1) % size;
                 break;
             case Key.Down:
-                row = (row + 1) % 9;
+                row = (row + 1) % size;
                 break;
             case Key.Left:
-                col = (col + 8) % 9;
+                col = (col + size - 1) % size;
                 break;
             case Key.Right:
-                col = (col + 1) % 9;
+                col = (col + 1) % size;
                 break;
         }
-        _board.Select(row * 9 + col);
+        _board.Select(row * size + col);
     }
 
     private void Refresh()
     {
         _board.QueueRedraw();
-        for (int digit = 1; digit <= 9; digit++)
+        for (int value = 1; value <= _digitButtons.Length; value++)
         {
-            _digitButtons[digit - 1].Disabled = _solved || _game.CountPlaced(digit) >= 9;
+            _digitButtons[value - 1].Disabled =
+                _solved || _game.CountPlaced(value) >= _game.Layout.Size;
         }
     }
 
-    private void SetStatus(string text) => _statusLabel.Text = text;
+    private void SetStatus(string text)
+    {
+        _statusLabel.Text = text;
+    }
 
-    private static string FormatTime(int seconds) => $"{seconds / 60:00}:{seconds % 60:00}";
+    private static string FormatTime(int seconds)
+    {
+        return $"{seconds / 60:00}:{seconds % 60:00}";
+    }
 
     /// <summary>
-    /// Sizes the square digit buttons from the window: about 8% of its height, so the board keeps
-    /// most of the space, but small enough that the 3 digit columns and the 2-button-wide action
-    /// column fit across narrow windows. The action column is stretched to the pad's height.
+    /// Sizes the square digit buttons from the window: the pad takes about 24% of its height
+    /// (3 rows of 8% for 9×9, 4 rows of 6% for 16×16), so the board keeps most of the space, but
+    /// the buttons stay small enough that the pad columns and the 2-button-wide action column fit
+    /// across narrow windows. The action column is stretched to the pad's height.
     /// </summary>
     private void UpdateControlSizes()
     {
-        float available = Size.X - 2 * OuterMargin - 3 * ControlGap;
-        float side = Mathf.Max(44f, Mathf.Min(Size.Y * 0.08f, available / 5f));
+        int columns = _pad.Columns;
+        float available =
+            Size.X
+            - _margin.GetThemeConstant("margin_left")
+            - _margin.GetThemeConstant("margin_right")
+            - (columns + 1) * ControlGap;
+        float side = Mathf.Max(44f, Mathf.Min(Size.Y * 0.24f / columns, available / (columns + 2)));
         foreach (Button button in _digitButtons)
         {
             button.CustomMinimumSize = new Vector2(side, side);
             button.AddThemeFontSizeOverride("font_size", (int)(side * 0.42f));
         }
         _actions.CustomMinimumSize = new Vector2(side * 2, 0);
+        foreach (Button button in _actionButtons)
+        {
+            button.AddThemeConstantOverride("icon_max_width", (int)(side * 0.4f));
+        }
+    }
+
+    /// <summary>
+    /// Sets the outer margins to OuterMargin plus, on mobile, the parts of the screen covered by
+    /// the status bar, a camera cutout or the navigation bar. The game runs edge to edge
+    /// (immersive mode), so without this the top bar is drawn under the notification bar. The
+    /// safe area is in screen pixels, so it is scaled to the stretched viewport. On desktop the
+    /// safe area is the monitor's usable area, unrelated to the window, so it is ignored.
+    /// </summary>
+    private void ApplySafeArea()
+    {
+        float left = 0,
+            top = 0,
+            right = 0,
+            bottom = 0;
+        Vector2I screen = DisplayServer.WindowGetSize();
+        if (OS.HasFeature("mobile") && screen.X > 0 && screen.Y > 0)
+        {
+            Rect2I safe = DisplayServer.GetDisplaySafeArea();
+            Vector2 scale = Size / screen;
+            left = Mathf.Max(0, safe.Position.X) * scale.X;
+            top = Mathf.Max(0, safe.Position.Y) * scale.Y;
+            right = Mathf.Max(0, screen.X - safe.End.X) * scale.X;
+            bottom = Mathf.Max(0, screen.Y - safe.End.Y) * scale.Y;
+        }
+        _margin.AddThemeConstantOverride("margin_left", OuterMargin + (int)left);
+        _margin.AddThemeConstantOverride("margin_top", OuterMargin + (int)top);
+        _margin.AddThemeConstantOverride("margin_right", OuterMargin + (int)right);
+        _margin.AddThemeConstantOverride("margin_bottom", OuterMargin + (int)bottom);
+    }
+
+    private void OnResized()
+    {
+        ApplySafeArea();
+        UpdateControlSizes();
     }
 
     // ---------- UI construction ----------
@@ -250,17 +338,15 @@ public partial class Main : Control
         AddChild(background);
         background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 
-        var margin = new MarginContainer();
-        AddChild(margin);
-        margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        foreach (string side in new[] { "left", "right", "top", "bottom" })
-        {
-            margin.AddThemeConstantOverride($"margin_{side}", OuterMargin);
-        }
+        // Margins are set in ApplySafeArea.
+        _margin = new MarginContainer();
+        AddChild(_margin);
+        _margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        ApplySafeArea();
 
         var layout = new VBoxContainer();
         layout.AddThemeConstantOverride("separation", 12);
-        margin.AddChild(layout);
+        _margin.AddChild(layout);
 
         // Top bar: title, timer, difficulty, new game.
         var top = new HBoxContainer();
@@ -293,6 +379,18 @@ public partial class Main : Control
         _difficulty.Selected = (int)Difficulty.Medium;
         top.AddChild(_difficulty);
 
+        _size = new OptionButton
+        {
+            FocusMode = FocusModeEnum.None,
+            CustomMinimumSize = new Vector2(80, 44),
+        };
+        foreach (SudokuLayout option in Layouts)
+        {
+            _size.AddItem($"{option.Size}×{option.Size}");
+        }
+        _size.Selected = 0;
+        top.AddChild(_size);
+
         top.AddChild(MakeButton("New game", StartNewGame));
 
         // Board, kept square.
@@ -312,35 +410,28 @@ public partial class Main : Control
         controls.AddThemeConstantOverride("separation", ControlGap);
         layout.AddChild(controls);
 
-        // Number pad: 3x3 grid of square buttons, 1-2-3 on the top row like a phone keypad.
-        var pad = new GridContainer { Columns = 3, SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        pad.AddThemeConstantOverride("h_separation", ControlGap);
-        pad.AddThemeConstantOverride("v_separation", ControlGap);
-        controls.AddChild(pad);
-        for (int digit = 1; digit <= 9; digit++)
-        {
-            int pressedDigit = digit;
-            var button = MakeButton(digit.ToString(), () => OnDigit(pressedDigit));
-            _digitButtons[digit - 1] = button;
-            pad.AddChild(button);
-        }
+        // Number pad: filled by BuildPad for the current layout.
+        _pad = new GridContainer { Columns = 3, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        _pad.AddThemeConstantOverride("h_separation", ControlGap);
+        _pad.AddThemeConstantOverride("v_separation", ControlGap);
+        controls.AddChild(_pad);
 
         // Actions, stacked beside the number pad and stretched to its height.
         _actions = new VBoxContainer();
         _actions.AddThemeConstantOverride("separation", ControlGap);
         controls.AddChild(_actions);
-        _notesButton = MakeButton("Notes", null);
+        _notesButton = MakeIconButton("notes", "Notes (N)", null);
         _notesButton.ToggleMode = true;
-        _notesButton.Toggled += isOn => _notesButton.Text = isOn ? "Notes: ON" : "Notes";
-        foreach (
-            Button button in new[]
-            {
-                MakeButton("Undo", OnUndo),
-                MakeButton("Erase", OnErase),
-                _notesButton,
-                MakeButton("Hint", OnHint),
-            }
-        )
+        _notesButton.AddThemeColorOverride("icon_pressed_color", new Color("ffd479"));
+        _notesButton.AddThemeColorOverride("icon_hover_pressed_color", new Color("ffd479"));
+        _actionButtons =
+        [
+            MakeIconButton("undo", "Undo (Ctrl+Z)", OnUndo),
+            MakeIconButton("erase", "Erase (Backspace)", OnErase),
+            _notesButton,
+            MakeIconButton("hint", "Hint (H)", OnHint),
+        ];
+        foreach (Button button in _actionButtons)
         {
             button.CustomMinimumSize = new Vector2(0, 32);
             button.SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -356,6 +447,30 @@ public partial class Main : Control
         layout.AddChild(_statusLabel);
     }
 
+    /// <summary>
+    /// Fills the number pad with one square button per value of the current layout, in a
+    /// box-sized grid: 3×3 with 1-2-3 on the top row like a phone keypad, or 4×4 for 0-F.
+    /// </summary>
+    private void BuildPad()
+    {
+        foreach (Node child in _pad.GetChildren())
+        {
+            _pad.RemoveChild(child);
+            child.QueueFree();
+        }
+        SudokuLayout layout = _game.Layout;
+        _pad.Columns = layout.BoxSize;
+        _digitButtons = new Button[layout.Size];
+        for (int value = 1; value <= layout.Size; value++)
+        {
+            int pressedValue = value;
+            Button button = MakeButton(layout.Symbol(value), () => OnDigit(pressedValue));
+            _digitButtons[value - 1] = button;
+            _pad.AddChild(button);
+        }
+        UpdateControlSizes();
+    }
+
     private static Button MakeButton(string text, Action onPressed, bool expand = false)
     {
         var button = new Button
@@ -368,10 +483,24 @@ public partial class Main : Control
         {
             button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         }
-        if (onPressed != null)
+        if (onPressed is not null)
         {
             button.Pressed += onPressed;
         }
+        return button;
+    }
+
+    /// <summary>
+    /// Makes an icon-only button from <c>res://icons/{name}.svg</c>, with the action's name and
+    /// shortcut as its tooltip. The icon is scaled with the button in UpdateControlSizes.
+    /// </summary>
+    private static Button MakeIconButton(string name, string tooltip, Action onPressed)
+    {
+        Button button = MakeButton("", onPressed);
+        button.Icon = GD.Load<Texture2D>($"res://icons/{name}.svg");
+        button.IconAlignment = HorizontalAlignment.Center;
+        button.ExpandIcon = true;
+        button.TooltipText = tooltip;
         return button;
     }
 }

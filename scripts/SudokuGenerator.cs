@@ -11,34 +11,43 @@ public enum Difficulty
 }
 
 /// <summary>
-/// Generates puzzles with exactly one solution. Grids are flat int[81] arrays, row-major, 0 = empty.
-/// Pure C# (no Godot types) so it can be tested outside the engine.
+/// Generates puzzles with exactly one solution. Grids are flat int arrays, row-major, 0 = empty,
+/// with <see cref="SudokuLayout.CellCount"/> cells. Pure C# (no Godot types) so it can be tested
+/// outside the engine.
 /// </summary>
 public static class SudokuGenerator
 {
-    private const int AllDigits = 0b11_1111_1110; // bits 1..9
-
     /// <summary>
     /// Number of givens aimed for. Removal stops early if no more cells can go without losing uniqueness.
     /// </summary>
-    public static int TargetClues(Difficulty difficulty) =>
-        difficulty switch
-        {
-            Difficulty.Easy => 40,
-            Difficulty.Medium => 32,
-            _ => 25,
-        };
-
-    public static (int[] Puzzle, int[] Solution) Generate(Difficulty difficulty, Random random)
+    public static int TargetClues(SudokuLayout layout, Difficulty difficulty)
     {
-        var solution = new int[81];
-        FillRandom(solution, 0, random);
+        return (layout.Size, difficulty) switch
+        {
+            (9, Difficulty.Easy) => 40,
+            (9, Difficulty.Medium) => 32,
+            (9, _) => 25,
+            (_, Difficulty.Easy) => 150,
+            (_, Difficulty.Medium) => 130,
+            _ => 115,
+        };
+    }
 
-        var puzzle = (int[])solution.Clone();
-        int clues = 81;
-        int target = TargetClues(difficulty);
+    public static (int[] Puzzle, int[] Solution) Generate(
+        SudokuLayout layout,
+        Difficulty difficulty,
+        Random random
+    )
+    {
+        var filler = new Solver(new int[layout.CellCount], layout, random);
+        filler.Run(1);
+        int[] solution = filler.FirstSolution;
 
-        foreach (int cell in Shuffled(81, random))
+        int[] puzzle = (int[])solution.Clone();
+        int clues = layout.CellCount;
+        int target = TargetClues(layout, difficulty);
+
+        foreach (int cell in Shuffled(layout.CellCount, random))
         {
             if (clues <= target)
             {
@@ -62,166 +71,170 @@ public static class SudokuGenerator
 
     /// <summary>
     /// Counts solutions of a grid, stopping once <paramref name="limit"/> is reached.
+    /// The layout is taken from the grid's length.
     /// </summary>
     public static int CountSolutions(int[] grid, int limit)
     {
-        var work = (int[])grid.Clone();
-        var rows = new int[9];
-        var cols = new int[9];
-        var boxes = new int[9];
-
-        for (int cell = 0; cell < 81; cell++)
-        {
-            if (work[cell] == 0)
-            {
-                continue;
-            }
-            int row = cell / 9,
-                col = cell % 9,
-                box = Box(row, col),
-                bit = 1 << work[cell];
-            if (((rows[row] | cols[col] | boxes[box]) & bit) != 0)
-            {
-                return 0; // givens already contradict each other
-            }
-            rows[row] |= bit;
-            cols[col] |= bit;
-            boxes[box] |= bit;
-        }
-
-        int count = 0;
-        Search(work, rows, cols, boxes, ref count, limit);
-        return count;
+        var layout = SudokuLayout.ForCells(grid.Length);
+        return new Solver((int[])grid.Clone(), layout, null).Run(limit);
     }
-
-    private static void Search(
-        int[] grid,
-        int[] rows,
-        int[] cols,
-        int[] boxes,
-        ref int count,
-        int limit
-    )
-    {
-        // Pick the empty cell with the fewest candidates.
-        int best = -1,
-            bestMask = 0,
-            bestCount = 10;
-        for (int cell = 0; cell < 81; cell++)
-        {
-            if (grid[cell] != 0)
-            {
-                continue;
-            }
-            int row = cell / 9,
-                col = cell % 9;
-            int mask = ~(rows[row] | cols[col] | boxes[Box(row, col)]) & AllDigits;
-            int candidates = BitOperations.PopCount((uint)mask);
-            if (candidates == 0)
-            {
-                return; // dead end
-            }
-            if (candidates < bestCount)
-            {
-                best = cell;
-                bestMask = mask;
-                bestCount = candidates;
-                if (candidates == 1)
-                {
-                    break;
-                }
-            }
-        }
-
-        if (best == -1)
-        {
-            count++;
-            return;
-        }
-
-        int bestRow = best / 9,
-            bestCol = best % 9,
-            bestBox = Box(bestRow, bestCol);
-        while (bestMask != 0 && count < limit)
-        {
-            int bit = bestMask & -bestMask;
-            bestMask &= bestMask - 1;
-
-            grid[best] = BitOperations.TrailingZeroCount(bit);
-            rows[bestRow] |= bit;
-            cols[bestCol] |= bit;
-            boxes[bestBox] |= bit;
-
-            Search(grid, rows, cols, boxes, ref count, limit);
-
-            rows[bestRow] &= ~bit;
-            cols[bestCol] &= ~bit;
-            boxes[bestBox] &= ~bit;
-            grid[best] = 0;
-        }
-    }
-
-    private static bool FillRandom(int[] grid, int pos, Random random)
-    {
-        if (pos == 81)
-        {
-            return true;
-        }
-
-        foreach (int offset in Shuffled(9, random))
-        {
-            int digit = offset + 1;
-            if (!CanPlace(grid, pos, digit))
-            {
-                continue;
-            }
-            grid[pos] = digit;
-            if (FillRandom(grid, pos + 1, random))
-            {
-                return true;
-            }
-        }
-
-        grid[pos] = 0;
-        return false;
-    }
-
-    /// <summary>
-    /// True if no other cell in the row, column or box of <paramref name="index"/> holds <paramref name="digit"/>.
-    /// </summary>
-    public static bool CanPlace(int[] grid, int index, int digit)
-    {
-        int row = index / 9,
-            col = index % 9,
-            boxRow = row / 3 * 3,
-            boxCol = col / 3 * 3;
-        for (int step = 0; step < 9; step++)
-        {
-            int rowCell = row * 9 + step,
-                colCell = step * 9 + col,
-                boxCell = (boxRow + step / 3) * 9 + boxCol + step % 3;
-            if (
-                (rowCell != index && grid[rowCell] == digit)
-                || (colCell != index && grid[colCell] == digit)
-                || (boxCell != index && grid[boxCell] == digit)
-            )
-            {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private static int Box(int row, int col) => row / 3 * 3 + col / 3;
 
     private static int[] Shuffled(int length, Random random)
     {
-        var order = new int[length];
+        int[] order = new int[length];
         for (int index = 0; index < length; index++)
         {
             order[index] = index;
         }
         random.Shuffle(order);
         return order;
+    }
+
+    /// <summary>
+    /// Backtracking search over bitmasks of the values used in each row, column and box, always
+    /// branching on the empty cell with the fewest candidates. With a <see cref="Random"/> it tries
+    /// candidates in random order, which turns it into a generator of random complete grids.
+    /// </summary>
+    private sealed class Solver
+    {
+        private readonly int[] _grid;
+        private readonly SudokuLayout _layout;
+        private readonly Random _random;
+        private readonly int[] _rows;
+        private readonly int[] _cols;
+        private readonly int[] _boxes;
+        private int _count;
+        private int _limit;
+
+        public Solver(int[] grid, SudokuLayout layout, Random random)
+        {
+            _grid = grid;
+            _layout = layout;
+            _random = random;
+            _rows = new int[layout.Size];
+            _cols = new int[layout.Size];
+            _boxes = new int[layout.Size];
+        }
+
+        /// <summary>
+        /// The first solution found by <see cref="Run"/>, or null if there was none.
+        /// </summary>
+        public int[] FirstSolution { get; private set; }
+
+        public int Run(int limit)
+        {
+            for (int cell = 0; cell < _grid.Length; cell++)
+            {
+                if (_grid[cell] == 0)
+                {
+                    continue;
+                }
+                int bit = 1 << _grid[cell];
+                if (((_rows[Row(cell)] | _cols[Col(cell)] | _boxes[Box(cell)]) & bit) != 0)
+                {
+                    return 0; // givens already contradict each other
+                }
+                Mark(cell, bit);
+            }
+
+            _count = 0;
+            _limit = limit;
+            Search();
+            return _count;
+        }
+
+        private int Row(int cell)
+        {
+            return _layout.Row(cell);
+        }
+
+        private int Col(int cell)
+        {
+            return _layout.Col(cell);
+        }
+
+        private int Box(int cell)
+        {
+            return _layout.Box(cell);
+        }
+
+        private void Mark(int cell, int bit)
+        {
+            _rows[Row(cell)] |= bit;
+            _cols[Col(cell)] |= bit;
+            _boxes[Box(cell)] |= bit;
+        }
+
+        private void Unmark(int cell, int bit)
+        {
+            _rows[Row(cell)] &= ~bit;
+            _cols[Col(cell)] &= ~bit;
+            _boxes[Box(cell)] &= ~bit;
+        }
+
+        private void Search()
+        {
+            // Pick the empty cell with the fewest candidates.
+            int best = -1,
+                bestMask = 0,
+                bestCount = int.MaxValue;
+            for (int cell = 0; cell < _grid.Length; cell++)
+            {
+                if (_grid[cell] != 0)
+                {
+                    continue;
+                }
+                int mask =
+                    ~(_rows[Row(cell)] | _cols[Col(cell)] | _boxes[Box(cell)]) & _layout.AllValues;
+                int candidates = BitOperations.PopCount((uint)mask);
+                if (candidates == 0)
+                {
+                    return; // dead end
+                }
+                if (candidates < bestCount)
+                {
+                    best = cell;
+                    bestMask = mask;
+                    bestCount = candidates;
+                    if (candidates == 1)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            if (best == -1)
+            {
+                _count++;
+                FirstSolution ??= (int[])_grid.Clone();
+                return;
+            }
+
+            foreach (int value in Candidates(bestMask, bestCount))
+            {
+                if (_count >= _limit)
+                {
+                    break;
+                }
+                int bit = 1 << value;
+                _grid[best] = value;
+                Mark(best, bit);
+                Search();
+                Unmark(best, bit);
+                _grid[best] = 0;
+            }
+        }
+
+        private int[] Candidates(int mask, int count)
+        {
+            int[] values = new int[count];
+            for (int index = 0; index < count; index++)
+            {
+                values[index] = BitOperations.TrailingZeroCount(mask);
+                mask &= mask - 1;
+            }
+            _random?.Shuffle(values);
+            return values;
+        }
     }
 }

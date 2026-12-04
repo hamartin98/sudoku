@@ -9,16 +9,12 @@ namespace Sudoku;
 /// </summary>
 public class SudokuGame
 {
-    /// <summary>
-    /// For each cell, the 20 other cells sharing its row, column or box.
-    /// </summary>
-    public static readonly int[][] Peers = BuildPeers();
-
+    public SudokuLayout Layout { get; private set; } = SudokuLayout.Classic;
     public int[] Solution { get; private set; } = new int[81];
     public int[] Values { get; private set; } = new int[81];
 
     /// <summary>
-    /// Bit d (1..9) set = note d is marked.
+    /// Bit v (1..<see cref="SudokuLayout.Size"/>) set = note for value v is marked.
     /// </summary>
     public int[] Notes { get; private set; } = new int[81];
     public bool[] Given { get; private set; } = new bool[81];
@@ -29,22 +25,27 @@ public class SudokuGame
 
     private readonly Stack<(int[] Values, int[] Notes, bool[] Hinted)> _undo = new();
 
-    public void NewGame(Difficulty difficulty, Random random)
+    public void NewGame(SudokuLayout layout, Difficulty difficulty, Random random)
     {
-        var (puzzle, solution) = SudokuGenerator.Generate(difficulty, random);
+        (int[] puzzle, int[] solution) = SudokuGenerator.Generate(layout, difficulty, random);
         Load(puzzle, solution);
         Difficulty = difficulty;
     }
 
+    /// <summary>
+    /// Starts a game on <paramref name="puzzle"/>; the layout is taken from its length.
+    /// </summary>
     public void Load(int[] puzzle, int[] solution)
     {
+        Layout = SudokuLayout.ForCells(puzzle.Length);
+        int cellCount = Layout.CellCount;
         Solution = (int[])solution.Clone();
         Values = (int[])puzzle.Clone();
-        Notes = new int[81];
-        Hinted = new bool[81];
-        Given = new bool[81];
+        Notes = new int[cellCount];
+        Hinted = new bool[cellCount];
+        Given = new bool[cellCount];
         GivenCount = 0;
-        for (int cell = 0; cell < 81; cell++)
+        for (int cell = 0; cell < cellCount; cell++)
         {
             Given[cell] = puzzle[cell] != 0;
             if (Given[cell])
@@ -56,7 +57,10 @@ public class SudokuGame
         _undo.Clear();
     }
 
-    public bool CanEdit(int cell) => cell >= 0 && cell < 81 && !Given[cell] && !Hinted[cell];
+    public bool CanEdit(int cell)
+    {
+        return cell >= 0 && cell < Layout.CellCount && !Given[cell] && !Hinted[cell];
+    }
 
     /// <summary>
     /// Places a digit; entering the digit already in the cell clears it. Returns whether anything changed.
@@ -123,8 +127,8 @@ public class SudokuGame
         }
         else
         {
-            var candidates = new List<int>();
-            for (int cell = 0; cell < 81; cell++)
+            List<int> candidates = [];
+            for (int cell = 0; cell < Layout.CellCount; cell++)
             {
                 if (CanEdit(cell) && Values[cell] != Solution[cell])
                 {
@@ -161,7 +165,7 @@ public class SudokuGame
         {
             return false;
         }
-        foreach (int peer in Peers[cell])
+        foreach (int peer in Layout.Peers[cell])
         {
             if (Values[peer] == value)
             {
@@ -175,7 +179,7 @@ public class SudokuGame
     {
         get
         {
-            for (int cell = 0; cell < 81; cell++)
+            for (int cell = 0; cell < Layout.CellCount; cell++)
             {
                 if (Values[cell] != Solution[cell])
                 {
@@ -199,43 +203,16 @@ public class SudokuGame
         return count;
     }
 
-    public static bool ArePeers(int first, int second)
-    {
-        int firstRow = first / 9,
-            firstCol = first % 9,
-            secondRow = second / 9,
-            secondCol = second % 9;
-        return firstRow == secondRow
-            || firstCol == secondCol
-            || (firstRow / 3 == secondRow / 3 && firstCol / 3 == secondCol / 3);
-    }
-
     private void ClearNoteFromPeers(int cell, int digit)
     {
-        foreach (int peer in Peers[cell])
+        foreach (int peer in Layout.Peers[cell])
         {
             Notes[peer] &= ~(1 << digit);
         }
     }
 
-    private void PushUndo() =>
-        _undo.Push(((int[])Values.Clone(), (int[])Notes.Clone(), (bool[])Hinted.Clone()));
-
-    private static int[][] BuildPeers()
+    private void PushUndo()
     {
-        var peers = new int[81][];
-        for (int cell = 0; cell < 81; cell++)
-        {
-            var list = new List<int>(20);
-            for (int other = 0; other < 81; other++)
-            {
-                if (other != cell && ArePeers(cell, other))
-                {
-                    list.Add(other);
-                }
-            }
-            peers[cell] = list.ToArray();
-        }
-        return peers;
+        _undo.Push(((int[])Values.Clone(), (int[])Notes.Clone(), (bool[])Hinted.Clone()));
     }
 }

@@ -1,0 +1,6 @@
+<Project>
+  <!-- Report the code-style rules in .editorconfig as build warnings, not only in the IDE. -->
+  <PropertyGroup>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+</Project>

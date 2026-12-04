@@ -44,7 +44,7 @@ internal static class TestGrids
 
     public static int[] Parse(string digits)
     {
-        return digits.Select(character => character - '0').ToArray();
+        return [.. digits.Select(character => character - '0')];
     }
 
     public static SudokuGame NewGame()
@@ -55,28 +55,31 @@ internal static class TestGrids
     }
 
     /// <summary>
-    /// True if every row, column and box holds each digit 1..9 exactly once.
+    /// True if every row, column and box holds each value 1..Size exactly once.
     /// </summary>
-    public static bool IsValidSolution(int[] grid)
+    public static bool IsValidSolution(int[] grid, SudokuLayout layout)
     {
-        if (grid.Length != 81)
+        if (grid.Length != layout.CellCount)
         {
             return false;
         }
-        for (int unit = 0; unit < 9; unit++)
+        int[] rowSeen = new int[layout.Size];
+        int[] colSeen = new int[layout.Size];
+        int[] boxSeen = new int[layout.Size];
+        for (int cell = 0; cell < layout.CellCount; cell++)
         {
-            int rowSeen = 0,
-                colSeen = 0,
-                boxSeen = 0;
-            for (int step = 0; step < 9; step++)
-            {
-                int boxCell = (unit / 3 * 3 + step / 3) * 9 + unit % 3 * 3 + step % 3;
-                rowSeen |= 1 << grid[unit * 9 + step];
-                colSeen |= 1 << grid[step * 9 + unit];
-                boxSeen |= 1 << grid[boxCell];
-            }
-            const int allDigits = 0b11_1111_1110;
-            if (rowSeen != allDigits || colSeen != allDigits || boxSeen != allDigits)
+            int bit = 1 << grid[cell];
+            rowSeen[layout.Row(cell)] |= bit;
+            colSeen[layout.Col(cell)] |= bit;
+            boxSeen[layout.Box(cell)] |= bit;
+        }
+        for (int unit = 0; unit < layout.Size; unit++)
+        {
+            if (
+                rowSeen[unit] != layout.AllValues
+                || colSeen[unit] != layout.AllValues
+                || boxSeen[unit] != layout.AllValues
+            )
             {
                 return false;
             }

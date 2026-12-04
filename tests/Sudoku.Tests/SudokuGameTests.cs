@@ -8,7 +8,7 @@ public class SudokuGameTests
     [Fact]
     public void Load_SetsGivensAndState()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
 
         Assert.Equal(30, game.GivenCount);
         Assert.Equal(TestGrids.Puzzle, game.Values);
@@ -25,7 +25,7 @@ public class SudokuGameTests
     [Fact]
     public void Load_CopiesInputArrays()
     {
-        var puzzle = (int[])TestGrids.Puzzle.Clone();
+        int[] puzzle = (int[])TestGrids.Puzzle.Clone();
         var game = new SudokuGame();
         game.Load(puzzle, TestGrids.Solution);
 
@@ -37,7 +37,7 @@ public class SudokuGameTests
     [Fact]
     public void Load_ClearsPreviousGame()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         game.SetValue(Empty, 4);
         game.Hint(Empty + 1, new Random(1));
 
@@ -54,11 +54,12 @@ public class SudokuGameTests
     {
         var game = new SudokuGame();
 
-        game.NewGame(Difficulty.Easy, new Random(3));
+        game.NewGame(SudokuLayout.Classic, Difficulty.Easy, new Random(3));
 
         Assert.Equal(Difficulty.Easy, game.Difficulty);
         Assert.Equal(game.Values.Count(value => value != 0), game.GivenCount);
-        Assert.True(TestGrids.IsValidSolution(game.Solution));
+        Assert.Same(SudokuLayout.Classic, game.Layout);
+        Assert.True(TestGrids.IsValidSolution(game.Solution, SudokuLayout.Classic));
         Assert.False(game.IsSolved);
     }
 
@@ -80,7 +81,7 @@ public class SudokuGameTests
     [Fact]
     public void SetValue_PlacesDigit()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
 
         Assert.True(game.SetValue(Empty, 4));
 
@@ -90,7 +91,7 @@ public class SudokuGameTests
     [Fact]
     public void SetValue_SameDigitAgainClearsCell()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         game.SetValue(Empty, 4);
 
         Assert.True(game.SetValue(Empty, 4));
@@ -101,7 +102,7 @@ public class SudokuGameTests
     [Fact]
     public void SetValue_OnGivenCellDoesNothing()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
 
         Assert.False(game.SetValue(GivenCell, 1));
 
@@ -112,7 +113,7 @@ public class SudokuGameTests
     [Fact]
     public void SetValue_ClearsOwnNotesAndDigitFromPeerNotes()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         const int rowPeer = 3; // row 0
         const int colPeer = 65; // row 7, column 2
         const int nonPeer = 40; // centre cell, empty
@@ -133,7 +134,7 @@ public class SudokuGameTests
     [Fact]
     public void ToggleNote_TogglesBit()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
 
         Assert.True(game.ToggleNote(Empty, 3));
         Assert.Equal(1 << 3, game.Notes[Empty]);
@@ -145,7 +146,7 @@ public class SudokuGameTests
     [Fact]
     public void ToggleNote_RejectedOnFilledOrGivenCell()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         game.SetValue(Empty, 4);
 
         Assert.False(game.ToggleNote(Empty, 3));
@@ -156,7 +157,7 @@ public class SudokuGameTests
     [Fact]
     public void Erase_ClearsValueAndNotes()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         game.SetValue(Empty, 4);
 
         Assert.True(game.Erase(Empty));
@@ -170,7 +171,7 @@ public class SudokuGameTests
     [Fact]
     public void Erase_NothingToEraseReturnsFalse()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
 
         Assert.False(game.Erase(Empty));
         Assert.False(game.Erase(GivenCell));
@@ -186,7 +187,7 @@ public class SudokuGameTests
     [Fact]
     public void Undo_RestoresValuesAndNotesInReverseOrder()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         game.ToggleNote(Empty, 4);
         game.SetValue(Empty, 4);
         game.SetValue(Empty, 7);
@@ -207,7 +208,7 @@ public class SudokuGameTests
     [Fact]
     public void Undo_RestoresPeerNotesClearedByPlacement()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         const int rowPeer = 3;
         game.ToggleNote(rowPeer, 4);
         game.SetValue(Empty, 4);
@@ -220,7 +221,7 @@ public class SudokuGameTests
     [Fact]
     public void Hint_FillsPreferredWrongCellAndLocksIt()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         game.SetValue(Empty, 9);
 
         int filled = game.Hint(Empty, new Random(1));
@@ -235,7 +236,7 @@ public class SudokuGameTests
     [Fact]
     public void Hint_PicksAnotherCellWhenPreferredIsGivenOrCorrect()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         game.SetValue(Empty, TestGrids.Solution[Empty]);
 
         int fromCorrect = game.Hint(Empty, new Random(1));
@@ -251,7 +252,7 @@ public class SudokuGameTests
     [Fact]
     public void Hint_ClearsDigitFromPeerNotes()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         const int rowPeer = 3;
         game.ToggleNote(rowPeer, TestGrids.Solution[Empty]);
 
@@ -273,7 +274,7 @@ public class SudokuGameTests
     [Fact]
     public void Undo_RevertsHint()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         game.Hint(Empty, new Random(1));
 
         game.Undo();
@@ -286,7 +287,7 @@ public class SudokuGameTests
     [Fact]
     public void IsConflict_DetectsDuplicateInRow()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
 
         game.SetValue(Empty, 5); // the given in cell 0 is also 5
 
@@ -297,7 +298,7 @@ public class SudokuGameTests
     [Fact]
     public void IsConflict_FalseForEmptyAndValidCells()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         game.SetValue(Empty, 4);
 
         Assert.False(game.IsConflict(Empty));
@@ -308,7 +309,7 @@ public class SudokuGameTests
     [Fact]
     public void IsSolved_OnlyWhenEveryCellMatchesSolution()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         Assert.False(game.IsSolved);
 
         for (int cell = 0; cell < 81; cell++)
@@ -327,7 +328,7 @@ public class SudokuGameTests
     [Fact]
     public void CountPlaced_CountsGivensAndEntries()
     {
-        var game = TestGrids.NewGame();
+        SudokuGame game = TestGrids.NewGame();
         int givenFours = TestGrids.Puzzle.Count(value => value == 4);
 
         game.SetValue(Empty, 4);
@@ -336,30 +337,45 @@ public class SudokuGameTests
     }
 
     [Fact]
-    public void Peers_EachCellHasTwentyDistinctPeers()
+    public void NewGame_LargeLayoutUsesSixteenValues()
     {
-        for (int cell = 0; cell < 81; cell++)
-        {
-            int[] peers = SudokuGame.Peers[cell];
-            Assert.Equal(20, peers.Length);
-            Assert.Equal(20, peers.Distinct().Count());
-            Assert.DoesNotContain(cell, peers);
-            foreach (int peer in peers)
-            {
-                Assert.Contains(cell, SudokuGame.Peers[peer]);
-            }
-        }
+        var game = new SudokuGame();
+
+        game.NewGame(SudokuLayout.Large, Difficulty.Medium, new Random(5));
+
+        Assert.Same(SudokuLayout.Large, game.Layout);
+        Assert.Equal(256, game.Values.Length);
+        Assert.Equal(256, game.Notes.Length);
+        Assert.True(TestGrids.IsValidSolution(game.Solution, SudokuLayout.Large));
+        Assert.Equal(game.Values.Count(value => value != 0), game.GivenCount);
+        Assert.False(game.CanEdit(256));
     }
 
-    [Theory]
-    [InlineData(0, 8, true)] // same row
-    [InlineData(0, 72, true)] // same column
-    [InlineData(0, 20, true)] // same box
-    [InlineData(0, 30, false)]
-    [InlineData(40, 80, false)]
-    public void ArePeers_MatchesRowColumnAndBox(int first, int second, bool expected)
+    [Fact]
+    public void LargeLayout_NotesAndPlacementUseValuesUpToSixteen()
     {
-        Assert.Equal(expected, SudokuGame.ArePeers(first, second));
-        Assert.Equal(expected, SudokuGame.ArePeers(second, first));
+        var game = new SudokuGame();
+        game.NewGame(SudokuLayout.Large, Difficulty.Easy, new Random(5));
+        int cell = Array.IndexOf(game.Values, 0);
+        int peer = Array.Find(SudokuLayout.Large.Peers[cell], other => game.Values[other] == 0);
+
+        Assert.True(game.ToggleNote(peer, 16));
+        Assert.True(game.SetValue(cell, 16));
+
+        Assert.Equal(16, game.Values[cell]);
+        Assert.Equal(0, game.Notes[peer]);
+    }
+
+    [Fact]
+    public void Load_SwitchesLayoutByGridSize()
+    {
+        var game = new SudokuGame();
+        game.NewGame(SudokuLayout.Large, Difficulty.Easy, new Random(5));
+
+        game.Load(TestGrids.Puzzle, TestGrids.Solution);
+
+        Assert.Same(SudokuLayout.Classic, game.Layout);
+        Assert.Equal(81, game.Values.Length);
+        Assert.Equal(81, game.Hinted.Length);
     }
 }
