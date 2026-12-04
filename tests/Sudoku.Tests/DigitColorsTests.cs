@@ -33,8 +33,16 @@ public class DigitColorsTests
 
     private static readonly Dictionary<ColorTheme, ThemeColors> Reference = new()
     {
-        [ColorTheme.Light] = new(["ffffff", "e2e7ef", "c6d9f5"], "d32f2f", "687180"),
-        [ColorTheme.Dark] = new(["1f232a", "3a4352", "34588f"], "ff6b6b", "9aa4b2"),
+        [ColorTheme.Light] = new(
+            ["ffffff", "e2e7ef", "f4ead6", "dcd6cc", "c6d9f5"],
+            "d32f2f",
+            "687180"
+        ),
+        [ColorTheme.Dark] = new(
+            ["1f232a", "3a4352", "33302a", "4c4b4a", "34588f"],
+            "ff6b6b",
+            "9aa4b2"
+        ),
     };
 
     public static TheoryData<ColorTheme> Themes => [ColorTheme.Light, ColorTheme.Dark];
@@ -43,7 +51,7 @@ public class DigitColorsTests
     [MemberData(nameof(Themes))]
     public void Colors_AreSixteenHexColours(ColorTheme theme)
     {
-        string[] colors = Colors(theme, 16);
+        string[] colors = Colors(theme, SudokuLayout.Large);
 
         Assert.Equal(16, colors.Length);
         Assert.All(colors, color => Assert.Matches("^[0-9a-f]{6}$", color));
@@ -53,14 +61,14 @@ public class DigitColorsTests
     [MemberData(nameof(Themes))]
     public void Colors_OfAClassicBoard_AreFarApart(ColorTheme theme)
     {
-        AssertFarApart(Colors(theme, SudokuLayout.Classic.Size), MinClassicDistance);
+        AssertFarApart(Colors(theme, SudokuLayout.Classic), MinClassicDistance);
     }
 
     [Theory]
     [MemberData(nameof(Themes))]
     public void Colors_OfALargeBoard_AreFarApart(ColorTheme theme)
     {
-        AssertFarApart(Colors(theme, SudokuLayout.Large.Size), MinLargeDistance);
+        AssertFarApart(Colors(theme, SudokuLayout.Large), MinLargeDistance);
     }
 
     [Theory]
@@ -68,7 +76,7 @@ public class DigitColorsTests
     public void Colors_StayAwayFromMistakeRedAndNoteGrey(ColorTheme theme)
     {
         ThemeColors reference = Reference[theme];
-        foreach (string color in Colors(theme, 16))
+        foreach (string color in Colors(theme, SudokuLayout.Large))
         {
             Assert.True(
                 Distance(color, reference.ConflictText) >= MinMistakeDistance,
@@ -85,7 +93,7 @@ public class DigitColorsTests
     [MemberData(nameof(Themes))]
     public void Colors_AreReadableOnEveryCellBackground(ColorTheme theme)
     {
-        foreach (string color in Colors(theme, 16))
+        foreach (string color in Colors(theme, SudokuLayout.Large))
         {
             foreach (string background in Reference[theme].CellBackgrounds)
             {
@@ -98,18 +106,49 @@ public class DigitColorsTests
     }
 
     [Fact]
-    public void Hex_PicksTheThemesListByValue()
+    public void Hex_PicksTheThemesListBySymbol()
     {
-        Assert.Equal(DigitColors.Light[0], DigitColors.Hex(ColorTheme.Light, 1));
-        Assert.Equal(DigitColors.Dark[15], DigitColors.Hex(ColorTheme.Dark, 16));
+        Assert.Equal(DigitColors.Light[0], DigitColors.Hex(ColorTheme.Light, '1'));
+        Assert.Equal(DigitColors.Light[9], DigitColors.Hex(ColorTheme.Light, '0'));
+        Assert.Equal(DigitColors.Dark[15], DigitColors.Hex(ColorTheme.Dark, 'F'));
+        Assert.Equal(DigitColors.Dark[10], DigitColors.Hex(ColorTheme.Dark, 'a'));
     }
 
-    private static string[] Colors(ColorTheme theme, int count)
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void Hex_SameSymbol_SameColourOnBothBoardSizes(ColorTheme theme)
     {
-        string[] colors = new string[count];
-        for (int value = 1; value <= count; value++)
+        SudokuLayout classic = SudokuLayout.Classic,
+            large = SudokuLayout.Large;
+        for (int value = 1; value <= classic.Size; value++)
         {
-            colors[value - 1] = DigitColors.Hex(theme, value);
+            string symbol = classic.Symbol(value);
+            int largeValue = large.ValueOf(symbol[0]);
+
+            Assert.Equal(
+                DigitColors.Hex(theme, symbol[0]),
+                DigitColors.Hex(theme, large.Symbol(largeValue)[0])
+            );
+        }
+    }
+
+    [Theory]
+    [InlineData(' ')]
+    [InlineData('G')]
+    public void Hex_NotASymbol_Throws(char symbol)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => DigitColors.Hex(ColorTheme.Light, symbol));
+    }
+
+    /// <summary>
+    /// The colours of every symbol of <paramref name="layout"/>.
+    /// </summary>
+    private static string[] Colors(ColorTheme theme, SudokuLayout layout)
+    {
+        string[] colors = new string[layout.Size];
+        for (int value = 1; value <= layout.Size; value++)
+        {
+            colors[value - 1] = DigitColors.Hex(theme, layout.Symbol(value)[0]);
         }
         return colors;
     }

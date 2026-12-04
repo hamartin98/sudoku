@@ -7,8 +7,9 @@ first; the top entry must match `config/version` in `project.godot`.
 ## 0.7.0
 
 - Light theme next to the dark one, chosen on the settings screen.
-- Coloured numbers setting: each number gets its own colour in both themes. Given numbers
-  are bold, hinted cells carry a green dot, and red still means a mistake.
+- Coloured numbers setting: each number gets its own colour in both themes, the same on
+  the board, on the number pad and on both board sizes. Given numbers are bold, hinted cells carry a green dot, and red still means a mistake.
+- Given numbers sit on a cell colour of their own, also in the highlighted row, column and box.
 
 ## 0.6.0
 

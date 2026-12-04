@@ -14,6 +14,8 @@ public sealed class Palette
         Accent = new Color("ffd479"),
         BoardBg = new Color("1f232a"),
         PeerBg = new Color("3a4352"),
+        GivenBg = new Color("33302a"),
+        GivenPeerBg = new Color("4c4b4a"),
         SameDigitBg = new Color("34588f"),
         SelectedBg = new Color("5282c8"),
         ConflictBg = new Color("5a2f36"),
@@ -34,6 +36,8 @@ public sealed class Palette
         Accent = new Color("c27c0e"),
         BoardBg = new Color("ffffff"),
         PeerBg = new Color("e2e7ef"),
+        GivenBg = new Color("f4ead6"),
+        GivenPeerBg = new Color("dcd6cc"),
         SameDigitBg = new Color("c6d9f5"),
         SelectedBg = new Color("9cbdf0"),
         ConflictBg = new Color("f8d3d3"),
@@ -72,6 +76,16 @@ public sealed class Palette
 
     public Color BoardBg { get; init; }
     public Color PeerBg { get; init; }
+
+    /// <summary>
+    /// Behind a given digit: a warm tone, set apart from the cool peer and selection fills.
+    /// </summary>
+    public Color GivenBg { get; init; }
+
+    /// <summary>
+    /// Behind a given digit among the selected cell's peers.
+    /// </summary>
+    public Color GivenPeerBg { get; init; }
     public Color SameDigitBg { get; init; }
     public Color SelectedBg { get; init; }
     public Color ConflictBg { get; init; }
@@ -95,11 +109,11 @@ public sealed class Palette
     public ControlColors Controls { get; init; }
 
     /// <summary>
-    /// The colour of <paramref name="value"/> when digits are coloured.
+    /// The colour of <paramref name="symbol"/> when digits are coloured.
     /// </summary>
-    public Color Digit(int value)
+    public Color Digit(char symbol)
     {
-        return new Color(DigitColors.Hex(Theme, value));
+        return new Color(DigitColors.Hex(Theme, symbol));
     }
 
     public static Palette For(ColorTheme theme)

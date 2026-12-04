@@ -324,6 +324,7 @@ public partial class Main : Control
         _settings.ColoredDigits = on;
         _board.ColoredDigits = on;
         SaveSettings();
+        ColorPad();
         _board.QueueRedraw();
     }
 
@@ -346,7 +347,35 @@ public partial class Main : Control
         _notesButton.AddThemeColorOverride("icon_pressed_color", palette.Accent);
         _notesButton.AddThemeColorOverride("icon_hover_pressed_color", palette.Accent);
         _board.Palette = palette;
+        ColorPad();
         _board.QueueRedraw();
+    }
+
+    /// <summary>
+    /// Gives each number pad button the colour of its symbol on the board when coloured numbers
+    /// are on (faded while the button is disabled), or the theme's text colour when they are off.
+    /// </summary>
+    private void ColorPad()
+    {
+        string[] states = ["", "_hover", "_pressed", "_hover_pressed", "_focus", "_disabled"];
+        var palette = Palette.For(_settings.Theme);
+        foreach (Button button in _digitButtons)
+        {
+            foreach (string state in states)
+            {
+                string name = $"font{state}_color";
+                if (!_settings.ColoredDigits)
+                {
+                    button.RemoveThemeColorOverride(name);
+                    continue;
+                }
+                Color color = palette.Digit(button.Text[0]);
+                button.AddThemeColorOverride(
+                    name,
+                    state == "_disabled" ? color with { A = 0.35f } : color
+                );
+            }
+        }
     }
 
     private void DeleteSave()
@@ -765,7 +794,8 @@ public partial class Main : Control
         column.AddChild(
             MakeMenuToggle(
                 "Coloured numbers",
-                "Draw each number in its own colour. Given numbers are bold.",
+                "Draw each number in its own colour. Given numbers are bold; hinted cells have "
+                    + "a green dot.",
                 _settings.ColoredDigits,
                 OnColoredDigitsToggled
             )
@@ -868,6 +898,7 @@ public partial class Main : Control
             _digitButtons[value - 1] = button;
             _pad.AddChild(button);
         }
+        ColorPad();
         UpdateControlSizes();
     }
 

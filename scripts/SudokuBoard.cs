@@ -256,7 +256,7 @@ public partial class SudokuBoard : Control
         var digitColors = new Color[size + 1];
         for (int digit = 1; digit <= size; digit++)
         {
-            digitColors[digit] = Palette.Digit(digit);
+            digitColors[digit] = Palette.Digit(layout.Symbol(digit)[0]);
         }
 
         DrawRect(new Rect2(origin, side, side), Palette.BoardBg);
@@ -274,10 +274,13 @@ public partial class SudokuBoard : Control
             bool error =
                 (Game.IsConflict(cell) && !Game.Given[cell]) || Game.ShowsMistake(cell, AutoCheck);
 
-            Color? background = null;
+            // Givens keep a cell colour of their own, also among the selected cell's peers; the
+            // stronger highlights below (same digit, mistake, selection) cover it.
+            bool given = Game.Given[cell];
+            Color? background = given ? Palette.GivenBg : null;
             if (Selected >= 0 && layout.ArePeers(Selected, cell))
             {
-                background = Palette.PeerBg;
+                background = given ? Palette.GivenPeerBg : Palette.PeerBg;
             }
             if (selectedValue != 0 && value == selectedValue)
             {
