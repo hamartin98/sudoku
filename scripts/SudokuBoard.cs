@@ -8,10 +8,10 @@ namespace Sudoku;
 /// </summary>
 public partial class SudokuBoard : Control
 {
-    private static readonly Color BoardBg = new("2a2f38");
-    private static readonly Color PeerBg = new("343b47");
-    private static readonly Color SameDigitBg = new("3d5170");
-    private static readonly Color SelectedBg = new("4a6fa5");
+    private static readonly Color BoardBg = new("1f232a");
+    private static readonly Color PeerBg = new("3a4352");
+    private static readonly Color SameDigitBg = new("34588f");
+    private static readonly Color SelectedBg = new("5282c8");
     private static readonly Color ConflictBg = new("5a2f36");
     private static readonly Color ThinLine = new("4a5160");
     private static readonly Color ThickLine = new("c9d1dc");
