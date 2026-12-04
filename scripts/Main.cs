@@ -10,6 +10,7 @@ public partial class Main : Control
 {
     private const int OuterMargin = 16;
     private const int ControlGap = 6;
+    private const float KeyZoomStep = 1.5f;
 
     /// <summary>
     /// Layouts offered in the size picker, in its item order.
@@ -79,6 +80,14 @@ public partial class Main : Control
         {
             OnUndo();
         }
+        else if (code is Key.Plus or Key.Equal or Key.KpAdd || key.Unicode == '+')
+        {
+            _board.ZoomBy(KeyZoomStep);
+        }
+        else if (code is Key.Minus or Key.KpSubtract || key.Unicode == '-')
+        {
+            _board.ZoomBy(1f / KeyZoomStep);
+        }
         else if (ValueOfKey(key) is var value and > 0)
         {
             OnDigit(value);
@@ -136,6 +145,7 @@ public partial class Main : Control
         _solved = false;
         _notesButton.ButtonPressed = false;
 
+        _board.ResetZoom();
         int firstEmpty = Array.IndexOf(_game.Values, 0);
         _board.Select(firstEmpty >= 0 ? firstEmpty : layout.CellCount / 2);
         SetStatus(
