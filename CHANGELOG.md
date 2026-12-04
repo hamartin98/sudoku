@@ -4,6 +4,12 @@ Versions follow [Semantic Versioning](https://semver.org): a new feature raises 
 version, a fix alone raises the patch version. Each entry starts with `## <version>`, newest
 first; the top entry must match `config/version` in `project.godot`.
 
+## 0.6.0
+
+- Check button (`C`) marks the wrong digits on the board until they are changed.
+- Settings screen with an Auto-check option that shows a wrong digit as soon as it is entered.
+- Fixed the Android version code, which had stayed at 1.
+
 ## 0.5.0
 
 - New Sudoku app icon, with adaptive layers for Android launchers.

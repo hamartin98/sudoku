@@ -49,6 +49,11 @@ public partial class SudokuBoard : Control
     public SudokuGame Game { get; set; }
     public int Selected { get; private set; } = -1;
 
+    /// <summary>
+    /// Show every wrong digit as a mistake, not only those marked by the last check.
+    /// </summary>
+    public bool AutoCheck { get; set; }
+
     public event Action<int> CellSelected;
 
     public override void _Ready()
@@ -258,7 +263,8 @@ public partial class SudokuBoard : Control
                 cellSize
             );
             int value = Game.Values[cell];
-            bool conflict = Game.IsConflict(cell);
+            bool error =
+                (Game.IsConflict(cell) && !Game.Given[cell]) || Game.ShowsMistake(cell, AutoCheck);
 
             Color? background = null;
             if (Selected >= 0 && layout.ArePeers(Selected, cell))
@@ -269,7 +275,7 @@ public partial class SudokuBoard : Control
             {
                 background = SameDigitBg;
             }
-            if (conflict && !Game.Given[cell])
+            if (error)
             {
                 background = ConflictBg;
             }
@@ -285,7 +291,7 @@ public partial class SudokuBoard : Control
             if (value != 0)
             {
                 Color color =
-                    conflict && !Game.Given[cell] ? ConflictText
+                    error ? ConflictText
                     : Game.Given[cell] ? GivenText
                     : Game.Hinted[cell] ? HintText
                     : UserText;

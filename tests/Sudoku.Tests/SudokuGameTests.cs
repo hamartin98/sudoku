@@ -378,4 +378,120 @@ public class SudokuGameTests
         Assert.Equal(81, game.Values.Length);
         Assert.Equal(81, game.Hinted.Length);
     }
+
+    private static int WrongDigit(int cell)
+    {
+        return TestGrids.Solution[cell] % 9 + 1;
+    }
+
+    [Fact]
+    public void IsWrong_OnlyForDigitsThatDifferFromSolution()
+    {
+        SudokuGame game = TestGrids.NewGame();
+
+        Assert.False(game.IsWrong(Empty));
+        Assert.False(game.IsWrong(GivenCell));
+        game.SetValue(Empty, TestGrids.Solution[Empty]);
+        Assert.False(game.IsWrong(Empty));
+        game.SetValue(Empty, WrongDigit(Empty));
+        Assert.True(game.IsWrong(Empty));
+    }
+
+    [Fact]
+    public void Check_MarksWrongCellsAndCountsThem()
+    {
+        SudokuGame game = TestGrids.NewGame();
+        int correct = Empty + 1;
+        game.SetValue(Empty, WrongDigit(Empty));
+        game.SetValue(correct, TestGrids.Solution[correct]);
+
+        Assert.Equal(1, game.Check());
+        Assert.True(game.Checked[Empty]);
+        Assert.False(game.Checked[correct]);
+        Assert.Equal(1, game.Checked.Count(marked => marked));
+    }
+
+    [Fact]
+    public void Check_NoMistakes_ReturnsZero()
+    {
+        SudokuGame game = TestGrids.NewGame();
+
+        Assert.Equal(0, game.Check());
+        Assert.DoesNotContain(true, game.Checked);
+    }
+
+    [Fact]
+    public void Check_IsNotUndone()
+    {
+        SudokuGame game = TestGrids.NewGame();
+        game.SetValue(Empty, WrongDigit(Empty));
+        game.Check();
+
+        Assert.True(game.Undo());
+        Assert.False(game.Undo());
+    }
+
+    [Fact]
+    public void ShowsMistake_NeedsCheckOrAutoCheck()
+    {
+        SudokuGame game = TestGrids.NewGame();
+        game.SetValue(Empty, WrongDigit(Empty));
+
+        Assert.False(game.ShowsMistake(Empty, false));
+        Assert.True(game.ShowsMistake(Empty, true));
+        game.Check();
+        Assert.True(game.ShowsMistake(Empty, false));
+        Assert.False(game.ShowsMistake(GivenCell, true));
+    }
+
+    [Fact]
+    public void SetValue_ClearsCheckMark()
+    {
+        SudokuGame game = TestGrids.NewGame();
+        game.SetValue(Empty, WrongDigit(Empty));
+        game.Check();
+
+        game.SetValue(Empty, WrongDigit(Empty) % 9 + 1);
+
+        Assert.False(game.Checked[Empty]);
+    }
+
+    [Fact]
+    public void Erase_ClearsCheckMark()
+    {
+        SudokuGame game = TestGrids.NewGame();
+        game.SetValue(Empty, WrongDigit(Empty));
+        game.Check();
+
+        game.Erase(Empty);
+
+        Assert.False(game.Checked[Empty]);
+    }
+
+    [Fact]
+    public void Undo_ShowsCheckedMistakeAgain()
+    {
+        SudokuGame game = TestGrids.NewGame();
+        game.SetValue(Empty, WrongDigit(Empty));
+        game.Check();
+        game.Erase(Empty);
+
+        game.Undo();
+
+        Assert.False(game.Checked[Empty]);
+        Assert.False(game.ShowsMistake(Empty, false));
+        Assert.True(game.ShowsMistake(Empty, true));
+    }
+
+    [Fact]
+    public void Load_ClearsCheckMarks()
+    {
+        SudokuGame game = TestGrids.NewGame();
+        game.SetValue(Empty, WrongDigit(Empty));
+        game.Check();
+
+        game.Load(TestGrids.Puzzle, TestGrids.Solution);
+
+        Assert.DoesNotContain(true, game.Checked);
+    }
 }

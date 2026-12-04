@@ -19,6 +19,12 @@ public class SudokuGame
     public int[] Notes { get; private set; } = new int[81];
     public bool[] Given { get; private set; } = new bool[81];
     public bool[] Hinted { get; private set; } = new bool[81];
+
+    /// <summary>
+    /// Cells found wrong by the last <see cref="Check"/>. A cell's mark is cleared when the player
+    /// changes or erases it; see <see cref="ShowsMistake"/>.
+    /// </summary>
+    public bool[] Checked { get; private set; } = new bool[81];
     public Difficulty Difficulty { get; private set; }
     public int HintsUsed { get; private set; }
     public int GivenCount { get; private set; }
@@ -43,6 +49,7 @@ public class SudokuGame
         Values = (int[])puzzle.Clone();
         Notes = new int[cellCount];
         Hinted = new bool[cellCount];
+        Checked = new bool[cellCount];
         Given = new bool[cellCount];
         GivenCount = 0;
         for (int cell = 0; cell < cellCount; cell++)
@@ -117,6 +124,7 @@ public class SudokuGame
         PushUndo();
         Values[cell] = Values[cell] == digit ? 0 : digit;
         Notes[cell] = 0;
+        Checked[cell] = false;
         if (Values[cell] != 0)
         {
             ClearNoteFromPeers(cell, Values[cell]);
@@ -144,6 +152,7 @@ public class SudokuGame
         PushUndo();
         Values[cell] = 0;
         Notes[cell] = 0;
+        Checked[cell] = false;
         return true;
     }
 
@@ -196,6 +205,42 @@ public class SudokuGame
         ClearNoteFromPeers(target, Values[target]);
         HintsUsed++;
         return target;
+    }
+
+    /// <summary>
+    /// True if the cell holds a digit that differs from the solution. Givens and hints never do.
+    /// </summary>
+    public bool IsWrong(int cell)
+    {
+        return Values[cell] != 0 && Values[cell] != Solution[cell];
+    }
+
+    /// <summary>
+    /// Marks every wrong cell (see <see cref="Checked"/>) and returns how many there are. Not a
+    /// move: it is not undone and changes no values.
+    /// </summary>
+    public int Check()
+    {
+        int mistakes = 0;
+        for (int cell = 0; cell < Layout.CellCount; cell++)
+        {
+            Checked[cell] = IsWrong(cell);
+            if (Checked[cell])
+            {
+                mistakes++;
+            }
+        }
+        return mistakes;
+    }
+
+    /// <summary>
+    /// True if the cell should be shown as a mistake: it is wrong and either
+    /// <paramref name="autoCheck"/> is on or the last <see cref="Check"/> marked it. A mark left
+    /// on a cell whose wrong digit was undone back into place shows again, as it is still wrong.
+    /// </summary>
+    public bool ShowsMistake(int cell, bool autoCheck)
+    {
+        return IsWrong(cell) && (autoCheck || Checked[cell]);
     }
 
     /// <summary>
