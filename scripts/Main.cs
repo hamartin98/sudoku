@@ -579,7 +579,7 @@ public partial class Main : Control
     /// <summary>
     /// The main menu: the title and a column of Continue, New game and Settings buttons, centred.
     /// Continue resumes the saved game and is disabled when there is none; Settings has no action
-    /// yet.
+    /// yet. The app version (<c>application/config/version</c>) is shown below the buttons.
     /// </summary>
     private Control BuildMenuScreen()
     {
@@ -589,6 +589,16 @@ public partial class Main : Control
         column.AddChild(_continueButton);
         column.AddChild(MakeMenuButton("New game", () => ShowScreen(_newGameScreen)));
         column.AddChild(MakeMenuButton("Settings", null));
+
+        string version = ProjectSettings.GetSetting("application/config/version").AsString();
+        var versionLabel = new Label
+        {
+            Text = $"v{version}",
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Modulate = new Color(1, 1, 1, 0.5f),
+        };
+        versionLabel.AddThemeFontSizeOverride("font_size", 16);
+        column.AddChild(versionLabel);
         return WrapCentered(column);
     }
 
