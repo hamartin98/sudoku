@@ -28,6 +28,7 @@ public partial class Main : Control
     private OptionButton _size;
     private GridContainer _pad;
     private Button _notesButton;
+    private Button[] _actionButtons = Array.Empty<Button>();
     private Label _timerLabel;
     private Label _statusLabel;
     private VBoxContainer _actions;
@@ -272,6 +273,10 @@ public partial class Main : Control
             button.AddThemeFontSizeOverride("font_size", (int)(side * 0.42f));
         }
         _actions.CustomMinimumSize = new Vector2(side * 2, 0);
+        foreach (Button button in _actionButtons)
+        {
+            button.AddThemeConstantOverride("icon_max_width", (int)(side * 0.4f));
+        }
     }
 
     // ---------- UI construction ----------
@@ -366,18 +371,18 @@ public partial class Main : Control
         _actions = new VBoxContainer();
         _actions.AddThemeConstantOverride("separation", ControlGap);
         controls.AddChild(_actions);
-        _notesButton = MakeButton("Notes", null);
+        _notesButton = MakeIconButton("notes", "Notes (N)", null);
         _notesButton.ToggleMode = true;
-        _notesButton.Toggled += isOn => _notesButton.Text = isOn ? "Notes: ON" : "Notes";
-        foreach (
-            Button button in new[]
-            {
-                MakeButton("Undo", OnUndo),
-                MakeButton("Erase", OnErase),
-                _notesButton,
-                MakeButton("Hint", OnHint),
-            }
-        )
+        _notesButton.AddThemeColorOverride("icon_pressed_color", new Color("ffd479"));
+        _notesButton.AddThemeColorOverride("icon_hover_pressed_color", new Color("ffd479"));
+        _actionButtons = new[]
+        {
+            MakeIconButton("undo", "Undo (Ctrl+Z)", OnUndo),
+            MakeIconButton("erase", "Erase (Backspace)", OnErase),
+            _notesButton,
+            MakeIconButton("hint", "Hint (H)", OnHint),
+        };
+        foreach (Button button in _actionButtons)
         {
             button.CustomMinimumSize = new Vector2(0, 32);
             button.SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -433,6 +438,20 @@ public partial class Main : Control
         {
             button.Pressed += onPressed;
         }
+        return button;
+    }
+
+    /// <summary>
+    /// Makes an icon-only button from <c>res://icons/{name}.svg</c>, with the action's name and
+    /// shortcut as its tooltip. The icon is scaled with the button in UpdateControlSizes.
+    /// </summary>
+    private static Button MakeIconButton(string name, string tooltip, Action onPressed)
+    {
+        var button = MakeButton("", onPressed);
+        button.Icon = GD.Load<Texture2D>($"res://icons/{name}.svg");
+        button.IconAlignment = HorizontalAlignment.Center;
+        button.ExpandIcon = true;
+        button.TooltipText = tooltip;
         return button;
     }
 }
