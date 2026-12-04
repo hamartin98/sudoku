@@ -8,17 +8,24 @@ public class GameSettingsTests
         var settings = new GameSettings();
 
         Assert.False(settings.AutoCheck);
+        Assert.False(settings.ColoredDigits);
         Assert.Equal(ColorTheme.Dark, settings.Theme);
     }
 
     [Fact]
     public void Json_RoundTrips()
     {
-        var settings = new GameSettings { AutoCheck = true, Theme = ColorTheme.Light };
+        var settings = new GameSettings
+        {
+            AutoCheck = true,
+            ColoredDigits = true,
+            Theme = ColorTheme.Light,
+        };
 
-        GameSettings read = GameSettings.FromJson(settings.ToJson());
+        var read = GameSettings.FromJson(settings.ToJson());
 
         Assert.True(read.AutoCheck);
+        Assert.True(read.ColoredDigits);
         Assert.Equal(ColorTheme.Light, read.Theme);
     }
 
@@ -35,23 +42,26 @@ public class GameSettingsTests
     [InlineData("not json")]
     [InlineData("null")]
     [InlineData("{\"AutoCheck\": 3}")]
+    [InlineData("{\"ColoredDigits\": \"yes\"}")]
     [InlineData("{\"AutoCheck\": true, \"Theme\": \"Purple\"}")]
     [InlineData("{\"AutoCheck\": true, \"Theme\": 7}")]
     public void FromJson_BadText_ReturnsDefaults(string json)
     {
-        GameSettings settings = GameSettings.FromJson(json);
+        var settings = GameSettings.FromJson(json);
 
         Assert.NotNull(settings);
         Assert.False(settings.AutoCheck);
+        Assert.False(settings.ColoredDigits);
         Assert.Equal(ColorTheme.Dark, settings.Theme);
     }
 
     [Fact]
     public void FromJson_MissingSetting_KeepsDefault()
     {
-        GameSettings settings = GameSettings.FromJson("{}");
+        var settings = GameSettings.FromJson("{}");
 
         Assert.False(settings.AutoCheck);
+        Assert.False(settings.ColoredDigits);
         Assert.Equal(ColorTheme.Dark, settings.Theme);
     }
 }

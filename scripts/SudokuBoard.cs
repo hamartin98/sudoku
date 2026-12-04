@@ -45,6 +45,18 @@ public partial class SudokuBoard : Control
     /// </summary>
     public Palette Palette { get; set; } = Palette.Dark;
 
+    /// <summary>
+    /// Draw each value in its own colour. Colour then no longer tells givens, entries and hints
+    /// apart, so givens are bold and hints carry a dot; mistakes stay red (no digit hue is red).
+    /// </summary>
+    public bool ColoredDigits { get; set; }
+
+    private readonly FontVariation _boldFont = new()
+    {
+        BaseFont = ThemeDB.FallbackFont,
+        VariationEmbolden = 0.8f,
+    };
+
     public event Action<int> CellSelected;
 
     public override void _Ready()
@@ -241,6 +253,11 @@ public partial class SudokuBoard : Control
         int digitSize = Mathf.Max(8, (int)(cellSize * 0.62f));
         int noteSize = Mathf.Max(6, (int)(cellSize * 0.78f / boxSize));
         int selectedValue = Selected >= 0 ? Game.Values[Selected] : 0;
+        var digitColors = new Color[size + 1];
+        for (int digit = 1; digit <= size; digit++)
+        {
+            digitColors[digit] = Palette.Digit(digit);
+        }
 
         DrawRect(new Rect2(origin, side, side), Palette.BoardBg);
 
@@ -272,14 +289,31 @@ public partial class SudokuBoard : Control
             }
             if (cell == Selected)
             {
-                background = Palette.SelectedBg;
+                // A coloured digit can be hard to read on the bright selection fill; the
+                // selection is shown by a ring instead (drawn after the grid lines).
+                background = ColoredDigits ? Palette.SameDigitBg : Palette.SelectedBg;
             }
             if (background is Color fill)
             {
                 DrawRect(rect, fill);
             }
 
-            if (value != 0)
+            if (value != 0 && ColoredDigits)
+            {
+                Color color = error ? Palette.ConflictText : digitColors[value];
+                Font digitFont = Game.Given[cell] ? _boldFont : font;
+                DrawCentered(digitFont, rect, layout.Symbol(value), digitSize, color);
+                if (Game.Hinted[cell])
+                {
+                    float radius = Mathf.Max(2f, cellSize * 0.06f);
+                    var dot = new Vector2(
+                        rect.End.X - radius * 2.2f,
+                        rect.Position.Y + radius * 2.2f
+                    );
+                    DrawCircle(dot, radius, Palette.HintText);
+                }
+            }
+            else if (value != 0)
             {
                 Color color =
                     error ? Palette.ConflictText
@@ -303,12 +337,17 @@ public partial class SudokuBoard : Control
                         noteCellSize,
                         noteCellSize
                     );
+                    bool highlighted = digit == selectedValue;
+                    Color noteColor =
+                        !highlighted ? Palette.NoteText
+                        : ColoredDigits ? digitColors[digit]
+                        : Palette.NoteHighlight;
                     DrawCentered(
-                        font,
+                        highlighted && ColoredDigits ? _boldFont : font,
                         noteRect,
                         layout.Symbol(digit),
                         noteSize,
-                        digit == selectedValue ? Palette.NoteHighlight : Palette.NoteText
+                        noteColor
                     );
                 }
             }
@@ -331,6 +370,17 @@ public partial class SudokuBoard : Control
                 : line == size ? -1.5f
                 : 0f;
             DrawGridLine(origin, side, line * cellSize + inset, Palette.ThickLine, 3f);
+        }
+
+        if (ColoredDigits && Selected >= 0)
+        {
+            var ring = new Rect2(
+                origin
+                    + new Vector2(layout.Col(Selected) * cellSize, layout.Row(Selected) * cellSize),
+                cellSize,
+                cellSize
+            );
+            DrawRect(ring.Grow(-2f), Palette.SelectedBg, false, 3f);
         }
     }
 

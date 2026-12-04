@@ -25,6 +25,7 @@ public sealed class Palette
         ConflictText = new Color("ff6b6b"),
         NoteText = new Color("9aa4b2"),
         NoteHighlight = new Color("ffd479"),
+        Theme = ColorTheme.Dark,
     };
 
     public static readonly Palette Light = new()
@@ -44,6 +45,7 @@ public sealed class Palette
         ConflictText = new Color("d32f2f"),
         NoteText = new Color("687180"),
         NoteHighlight = new Color("b8730a"),
+        Theme = ColorTheme.Light,
         Controls = new ControlColors
         {
             Text = new Color("1f242c"),
@@ -83,9 +85,22 @@ public sealed class Palette
     public Color NoteHighlight { get; init; }
 
     /// <summary>
+    /// The theme these colours are for; picks the <see cref="DigitColors"/> list.
+    /// </summary>
+    public ColorTheme Theme { get; init; }
+
+    /// <summary>
     /// Colours for the controls, or null to keep Godot's default (dark) control theme.
     /// </summary>
     public ControlColors Controls { get; init; }
+
+    /// <summary>
+    /// The colour of <paramref name="value"/> when digits are coloured.
+    /// </summary>
+    public Color Digit(int value)
+    {
+        return new Color(DigitColors.Hex(Theme, value));
+    }
 
     public static Palette For(ColorTheme theme)
     {

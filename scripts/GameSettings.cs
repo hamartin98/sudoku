@@ -25,6 +25,11 @@ public sealed class GameSettings
     public bool AutoCheck { get; set; }
 
     /// <summary>
+    /// Draw each value on the board in its own colour (see <see cref="DigitColors"/>).
+    /// </summary>
+    public bool ColoredDigits { get; set; }
+
+    /// <summary>
     /// The colour scheme, written by name (<c>"Dark"</c>, <c>"Light"</c>).
     /// </summary>
     [JsonConverter(typeof(JsonStringEnumConverter<ColorTheme>))]

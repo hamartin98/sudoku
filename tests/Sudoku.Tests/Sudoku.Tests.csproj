@@ -27,6 +27,7 @@
     <Compile Include="../../scripts/BoardView.cs" Link="Logic/BoardView.cs" />
     <Compile Include="../../scripts/SavedGame.cs" Link="Logic/SavedGame.cs" />
     <Compile Include="../../scripts/GameSettings.cs" Link="Logic/GameSettings.cs" />
+    <Compile Include="../../scripts/DigitColors.cs" Link="Logic/DigitColors.cs" />
   </ItemGroup>
 
 </Project>

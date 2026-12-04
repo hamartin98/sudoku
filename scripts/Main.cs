@@ -319,6 +319,14 @@ public partial class Main : Control
         _board.QueueRedraw();
     }
 
+    private void OnColoredDigitsToggled(bool on)
+    {
+        _settings.ColoredDigits = on;
+        _board.ColoredDigits = on;
+        SaveSettings();
+        _board.QueueRedraw();
+    }
+
     private void OnThemeSelected(long index)
     {
         _settings.Theme = (ColorTheme)index;
@@ -621,7 +629,12 @@ public partial class Main : Control
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
         layout.AddChild(aspect);
-        _board = new SudokuBoard { Game = _game, AutoCheck = _settings.AutoCheck };
+        _board = new SudokuBoard
+        {
+            Game = _game,
+            AutoCheck = _settings.AutoCheck,
+            ColoredDigits = _settings.ColoredDigits,
+        };
         aspect.AddChild(_board);
 
         // Controls: number pad on the left, action column on the right, centred under the board.
@@ -729,8 +742,8 @@ public partial class Main : Control
     }
 
     /// <summary>
-    /// The settings screen: a theme picker and an Auto-check toggle, saved as soon as they change,
-    /// and a button that returns to the main menu.
+    /// The settings screen: a theme picker and the Coloured numbers and Auto-check toggles, saved
+    /// as soon as they change, and a button that returns to the main menu.
     /// </summary>
     private Control BuildSettingsScreen()
     {
@@ -749,20 +762,45 @@ public partial class Main : Control
         options.AddChild(MakeMenuLabel("Theme"));
         options.AddChild(theme);
 
-        var autoCheck = new CheckButton
-        {
-            Text = "Auto-check mistakes",
-            ButtonPressed = _settings.AutoCheck,
-            FocusMode = FocusModeEnum.None,
-            CustomMinimumSize = new Vector2(0, 48),
-            TooltipText = "Show wrong digits as soon as they are entered.",
-        };
-        autoCheck.AddThemeFontSizeOverride("font_size", 20);
-        autoCheck.Toggled += OnAutoCheckToggled;
-        column.AddChild(autoCheck);
+        column.AddChild(
+            MakeMenuToggle(
+                "Coloured numbers",
+                "Draw each number in its own colour. Given numbers are bold.",
+                _settings.ColoredDigits,
+                OnColoredDigitsToggled
+            )
+        );
+        column.AddChild(
+            MakeMenuToggle(
+                "Auto-check mistakes",
+                "Show wrong digits as soon as they are entered.",
+                _settings.AutoCheck,
+                OnAutoCheckToggled
+            )
+        );
 
         column.AddChild(MakeMenuButton("Back to menu", () => ShowScreen(_menuScreen)));
         return WrapCentered(column);
+    }
+
+    private static CheckButton MakeMenuToggle(
+        string text,
+        string tooltip,
+        bool on,
+        Action<bool> onToggled
+    )
+    {
+        var toggle = new CheckButton
+        {
+            Text = text,
+            ButtonPressed = on,
+            FocusMode = FocusModeEnum.None,
+            CustomMinimumSize = new Vector2(0, 48),
+            TooltipText = tooltip,
+        };
+        toggle.AddThemeFontSizeOverride("font_size", 20);
+        toggle.Toggled += pressed => onToggled(pressed);
+        return toggle;
     }
 
     private static VBoxContainer MakeMenuColumn(string heading, int fontSize)
