@@ -43,12 +43,19 @@ public partial class Main : Control
     private Button _continueButton;
     private VBoxContainer _actions;
     private MarginContainer _margin;
+    private ColorRect _background;
 
     // Screens: children of _margin, one visible at a time (see ShowScreen).
     private Control _menuScreen;
     private Control _newGameScreen;
     private Control _settingsScreen;
     private Control _gameScreen;
+
+    /// <summary>
+    /// The screen the settings screen goes back to: the main menu or the game it was opened from.
+    /// </summary>
+    private Control _settingsReturnScreen;
+    private Button _settingsBackButton;
 
     private double _elapsed;
     private int _shownSeconds = -1;
@@ -89,8 +96,9 @@ public partial class Main : Control
     }
 
     /// <summary>
-    /// Returns from the game or the new game screen to the main menu (Escape, Android back).
-    /// Returns false, doing nothing, if the main menu is already shown.
+    /// Returns from the game or the new game screen to the main menu, and from the settings
+    /// screen to where it was opened from (Escape, Android back). Returns false, doing nothing,
+    /// if the main menu is already shown.
     /// </summary>
     private bool GoBack()
     {
@@ -98,8 +106,18 @@ public partial class Main : Control
         {
             return false;
         }
-        ShowScreen(_menuScreen);
+        ShowScreen(_settingsScreen.Visible ? _settingsReturnScreen : _menuScreen);
         return true;
+    }
+
+    /// <summary>
+    /// Shows the settings screen, whose back button then returns to <paramref name="from"/>.
+    /// </summary>
+    private void OpenSettings(Control from)
+    {
+        _settingsReturnScreen = from;
+        _settingsBackButton.Text = from == _gameScreen ? "Back to game" : "Back to menu";
+        ShowScreen(_settingsScreen);
     }
 
     public override void _Process(double delta)
@@ -316,6 +334,65 @@ public partial class Main : Control
         _board.AutoCheck = on;
         SaveSettings();
         _board.QueueRedraw();
+    }
+
+    private void OnColoredDigitsToggled(bool on)
+    {
+        _settings.ColoredDigits = on;
+        _board.ColoredDigits = on;
+        SaveSettings();
+        ColorPad();
+        _board.QueueRedraw();
+    }
+
+    private void OnThemeSelected(long index)
+    {
+        _settings.Theme = (ColorTheme)index;
+        SaveSettings();
+        ApplyTheme();
+    }
+
+    /// <summary>
+    /// Colours the background, the controls and the board with the palette of the theme in the
+    /// settings.
+    /// </summary>
+    private void ApplyTheme()
+    {
+        var palette = Palette.For(_settings.Theme);
+        Theme = palette.BuildTheme();
+        _background.Color = palette.Background;
+        _notesButton.AddThemeColorOverride("icon_pressed_color", palette.Accent);
+        _notesButton.AddThemeColorOverride("icon_hover_pressed_color", palette.Accent);
+        _board.Palette = palette;
+        ColorPad();
+        _board.QueueRedraw();
+    }
+
+    /// <summary>
+    /// Gives each number pad button the colour of its symbol on the board when coloured numbers
+    /// are on (faded while the button is disabled), or the theme's text colour when they are off.
+    /// </summary>
+    private void ColorPad()
+    {
+        string[] states = ["", "_hover", "_pressed", "_hover_pressed", "_focus", "_disabled"];
+        var palette = Palette.For(_settings.Theme);
+        foreach (Button button in _digitButtons)
+        {
+            foreach (string state in states)
+            {
+                string name = $"font{state}_color";
+                if (!_settings.ColoredDigits)
+                {
+                    button.RemoveThemeColorOverride(name);
+                    continue;
+                }
+                Color color = palette.Digit(button.Text[0]);
+                button.AddThemeColorOverride(
+                    name,
+                    state == "_disabled" ? color with { A = 0.35f } : color
+                );
+            }
+        }
     }
 
     private void DeleteSave()
@@ -546,9 +623,10 @@ public partial class Main : Control
 
     private void BuildUi()
     {
-        var background = new ColorRect { Color = new Color("1e2229") };
-        AddChild(background);
-        background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        // Colours are set in ApplyTheme.
+        _background = new ColorRect();
+        AddChild(_background);
+        _background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 
         // Margins are set in ApplySafeArea.
         _margin = new MarginContainer();
@@ -573,7 +651,7 @@ public partial class Main : Control
         top.AddThemeConstantOverride("separation", 10);
         layout.AddChild(top);
 
-        top.AddChild(MakeButton("Menu", () => ShowScreen(_menuScreen)));
+        top.AddChild(MakeGameMenu());
 
         var title = new Label { Text = "Sudoku", VerticalAlignment = VerticalAlignment.Center };
         title.AddThemeFontSizeOverride("font_size", 28);
@@ -597,7 +675,12 @@ public partial class Main : Control
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
         layout.AddChild(aspect);
-        _board = new SudokuBoard { Game = _game, AutoCheck = _settings.AutoCheck };
+        _board = new SudokuBoard
+        {
+            Game = _game,
+            AutoCheck = _settings.AutoCheck,
+            ColoredDigits = _settings.ColoredDigits,
+        };
         aspect.AddChild(_board);
 
         // Controls: number pad on the left, action column on the right, centred under the board.
@@ -618,8 +701,6 @@ public partial class Main : Control
         controls.AddChild(_actions);
         _notesButton = MakeIconButton("notes", "Notes (N)", null);
         _notesButton.ToggleMode = true;
-        _notesButton.AddThemeColorOverride("icon_pressed_color", new Color("ffd479"));
-        _notesButton.AddThemeColorOverride("icon_hover_pressed_color", new Color("ffd479"));
         _actionButtons =
         [
             MakeIconButton("undo", "Undo (Ctrl+Z)", OnUndo),
@@ -642,6 +723,7 @@ public partial class Main : Control
             CustomMinimumSize = new Vector2(0, 48),
         };
         layout.AddChild(_statusLabel);
+        ApplyTheme();
     }
 
     /// <summary>
@@ -655,7 +737,7 @@ public partial class Main : Control
         _continueButton.Disabled = !FileAccess.FileExists(SavePath);
         column.AddChild(_continueButton);
         column.AddChild(MakeMenuButton("New game", () => ShowScreen(_newGameScreen)));
-        column.AddChild(MakeMenuButton("Settings", () => ShowScreen(_settingsScreen)));
+        column.AddChild(MakeMenuButton("Settings", () => OpenSettings(_menuScreen)));
 
         string version = ProjectSettings.GetSetting("application/config/version").AsString();
         var versionLabel = new Label
@@ -706,27 +788,108 @@ public partial class Main : Control
     }
 
     /// <summary>
-    /// The settings screen: an Auto-check toggle, saved as soon as it changes, and a button that
-    /// returns to the main menu.
+    /// The settings screen: a theme picker and the Coloured numbers and Auto-check toggles, saved
+    /// as soon as they change, and a button that returns to the main menu.
     /// </summary>
     private Control BuildSettingsScreen()
     {
         VBoxContainer column = MakeMenuColumn("Settings", 36);
 
-        var autoCheck = new CheckButton
+        var options = new GridContainer { Columns = 2 };
+        options.AddThemeConstantOverride("h_separation", 16);
+        column.AddChild(options);
+        OptionButton theme = MakeMenuPicker();
+        foreach (ColorTheme option in Enum.GetValues<ColorTheme>())
         {
-            Text = "Auto-check mistakes",
-            ButtonPressed = _settings.AutoCheck,
+            theme.AddItem(option.ToString(), (int)option);
+        }
+        theme.Selected = (int)_settings.Theme;
+        theme.ItemSelected += OnThemeSelected;
+        options.AddChild(MakeMenuLabel("Theme"));
+        options.AddChild(theme);
+
+        column.AddChild(
+            MakeMenuToggle(
+                "Coloured numbers",
+                "Draw each number in its own colour. Given numbers are bold; hinted cells have "
+                    + "a green dot.",
+                _settings.ColoredDigits,
+                OnColoredDigitsToggled
+            )
+        );
+        column.AddChild(
+            MakeMenuToggle(
+                "Auto-check mistakes",
+                "Show wrong digits as soon as they are entered.",
+                _settings.AutoCheck,
+                OnAutoCheckToggled
+            )
+        );
+
+        // The text and target are set by OpenSettings.
+        _settingsBackButton = MakeMenuButton(
+            "Back to menu",
+            () => ShowScreen(_settingsReturnScreen)
+        );
+        column.AddChild(_settingsBackButton);
+        return WrapCentered(column);
+    }
+
+    /// <summary>
+    /// The hamburger button at the top left of the game screen. Its popup opens the settings
+    /// (coming back to the game) or returns to the main menu.
+    /// </summary>
+    private MenuButton MakeGameMenu()
+    {
+        const int SettingsId = 0;
+        const int MainMenuId = 1;
+        var menu = new MenuButton
+        {
+            Icon = GD.Load<Texture2D>("res://icons/menu.svg"),
+            IconAlignment = HorizontalAlignment.Center,
+            ExpandIcon = true,
+            FocusMode = FocusModeEnum.None,
+            CustomMinimumSize = new Vector2(44, 44),
+            TooltipText = "Menu",
+            Flat = false,
+        };
+        menu.AddThemeConstantOverride("icon_max_width", 24);
+        PopupMenu popup = menu.GetPopup();
+        popup.AddThemeFontSizeOverride("font_size", 20);
+        popup.AddItem("Settings", SettingsId);
+        popup.AddItem("Back to main menu", MainMenuId);
+        popup.IdPressed += id =>
+        {
+            if (id == SettingsId)
+            {
+                OpenSettings(_gameScreen);
+            }
+            else if (id == MainMenuId)
+            {
+                ShowScreen(_menuScreen);
+            }
+        };
+        return menu;
+    }
+
+    private static CheckButton MakeMenuToggle(
+        string text,
+        string tooltip,
+        bool on,
+        Action<bool> onToggled
+    )
+    {
+        var toggle = new CheckButton
+        {
+            Text = text,
+            ButtonPressed = on,
             FocusMode = FocusModeEnum.None,
             CustomMinimumSize = new Vector2(0, 48),
-            TooltipText = "Show wrong digits as soon as they are entered.",
+            TooltipText = tooltip,
         };
-        autoCheck.AddThemeFontSizeOverride("font_size", 20);
-        autoCheck.Toggled += OnAutoCheckToggled;
-        column.AddChild(autoCheck);
-
-        column.AddChild(MakeMenuButton("Back to menu", () => ShowScreen(_menuScreen)));
-        return WrapCentered(column);
+        toggle.AddThemeFontSizeOverride("font_size", 20);
+        toggle.Toggled += pressed => onToggled(pressed);
+        return toggle;
     }
 
     private static VBoxContainer MakeMenuColumn(string heading, int fontSize)
@@ -794,6 +957,7 @@ public partial class Main : Control
             _digitButtons[value - 1] = button;
             _pad.AddChild(button);
         }
+        ColorPad();
         UpdateControlSizes();
     }
 

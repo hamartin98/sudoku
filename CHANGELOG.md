@@ -4,6 +4,15 @@ Versions follow [Semantic Versioning](https://semver.org): a new feature raises 
 version, a fix alone raises the patch version. Each entry starts with `## <version>`, newest
 first; the top entry must match `config/version` in `project.godot`.
 
+## 0.7.0
+
+- Light theme next to the dark one, chosen on the settings screen.
+- Coloured numbers setting: each number gets its own colour in both themes, the same on
+  the board, on the number pad and on both board sizes. Given numbers are bold, hinted cells carry a green dot, and red still means a mistake.
+- Given numbers sit on a cell colour of their own, also in the highlighted row, column and box.
+- The in-game Menu button is now a ☰ menu with Settings (which returns to the game) and
+  Back to main menu.
+
 ## 0.6.0
 
 - Check button (`C`) marks the wrong digits on the board until they are changed.

@@ -11,20 +11,6 @@ namespace Sudoku;
 /// </summary>
 public partial class SudokuBoard : Control
 {
-    private static readonly Color BoardBg = new("1f232a");
-    private static readonly Color PeerBg = new("3a4352");
-    private static readonly Color SameDigitBg = new("34588f");
-    private static readonly Color SelectedBg = new("5282c8");
-    private static readonly Color ConflictBg = new("5a2f36");
-    private static readonly Color ThinLine = new("4a5160");
-    private static readonly Color ThickLine = new("c9d1dc");
-    private static readonly Color GivenText = new("eef1f5");
-    private static readonly Color UserText = new("7fb8ff");
-    private static readonly Color HintText = new("7fd99a");
-    private static readonly Color ConflictText = new("ff6b6b");
-    private static readonly Color NoteText = new("9aa4b2");
-    private static readonly Color NoteHighlight = new("ffd479");
-
     /// <summary>
     /// How far, in pixels, a press may move and still count as a tap that selects a cell.
     /// </summary>
@@ -53,6 +39,23 @@ public partial class SudokuBoard : Control
     /// Show every wrong digit as a mistake, not only those marked by the last check.
     /// </summary>
     public bool AutoCheck { get; set; }
+
+    /// <summary>
+    /// The colours the board is drawn in; call <c>QueueRedraw()</c> after changing it.
+    /// </summary>
+    public Palette Palette { get; set; } = Palette.Dark;
+
+    /// <summary>
+    /// Draw each value in its own colour. Colour then no longer tells givens, entries and hints
+    /// apart, so givens are bold and hints carry a dot; mistakes stay red (no digit hue is red).
+    /// </summary>
+    public bool ColoredDigits { get; set; }
+
+    private readonly FontVariation _boldFont = new()
+    {
+        BaseFont = ThemeDB.FallbackFont,
+        VariationEmbolden = 0.8f,
+    };
 
     public event Action<int> CellSelected;
 
@@ -250,8 +253,13 @@ public partial class SudokuBoard : Control
         int digitSize = Mathf.Max(8, (int)(cellSize * 0.62f));
         int noteSize = Mathf.Max(6, (int)(cellSize * 0.78f / boxSize));
         int selectedValue = Selected >= 0 ? Game.Values[Selected] : 0;
+        var digitColors = new Color[size + 1];
+        for (int digit = 1; digit <= size; digit++)
+        {
+            digitColors[digit] = Palette.Digit(layout.Symbol(digit)[0]);
+        }
 
-        DrawRect(new Rect2(origin, side, side), BoardBg);
+        DrawRect(new Rect2(origin, side, side), Palette.BoardBg);
 
         for (int cell = 0; cell < layout.CellCount; cell++)
         {
@@ -266,35 +274,55 @@ public partial class SudokuBoard : Control
             bool error =
                 (Game.IsConflict(cell) && !Game.Given[cell]) || Game.ShowsMistake(cell, AutoCheck);
 
-            Color? background = null;
+            // Givens keep a cell colour of their own, also among the selected cell's peers; the
+            // stronger highlights below (same digit, mistake, selection) cover it.
+            bool given = Game.Given[cell];
+            Color? background = given ? Palette.GivenBg : null;
             if (Selected >= 0 && layout.ArePeers(Selected, cell))
             {
-                background = PeerBg;
+                background = given ? Palette.GivenPeerBg : Palette.PeerBg;
             }
             if (selectedValue != 0 && value == selectedValue)
             {
-                background = SameDigitBg;
+                background = Palette.SameDigitBg;
             }
             if (error)
             {
-                background = ConflictBg;
+                background = Palette.ConflictBg;
             }
             if (cell == Selected)
             {
-                background = SelectedBg;
+                // A coloured digit can be hard to read on the bright selection fill; the
+                // selection is shown by a ring instead (drawn after the grid lines).
+                background = ColoredDigits ? Palette.SameDigitBg : Palette.SelectedBg;
             }
             if (background is Color fill)
             {
                 DrawRect(rect, fill);
             }
 
-            if (value != 0)
+            if (value != 0 && ColoredDigits)
+            {
+                Color color = error ? Palette.ConflictText : digitColors[value];
+                Font digitFont = Game.Given[cell] ? _boldFont : font;
+                DrawCentered(digitFont, rect, layout.Symbol(value), digitSize, color);
+                if (Game.Hinted[cell])
+                {
+                    float radius = Mathf.Max(2f, cellSize * 0.06f);
+                    var dot = new Vector2(
+                        rect.End.X - radius * 2.2f,
+                        rect.Position.Y + radius * 2.2f
+                    );
+                    DrawCircle(dot, radius, Palette.HintText);
+                }
+            }
+            else if (value != 0)
             {
                 Color color =
-                    error ? ConflictText
-                    : Game.Given[cell] ? GivenText
-                    : Game.Hinted[cell] ? HintText
-                    : UserText;
+                    error ? Palette.ConflictText
+                    : Game.Given[cell] ? Palette.GivenText
+                    : Game.Hinted[cell] ? Palette.HintText
+                    : Palette.UserText;
                 DrawCentered(font, rect, layout.Symbol(value), digitSize, color);
             }
             else if (Game.Notes[cell] != 0)
@@ -312,12 +340,17 @@ public partial class SudokuBoard : Control
                         noteCellSize,
                         noteCellSize
                     );
+                    bool highlighted = digit == selectedValue;
+                    Color noteColor =
+                        !highlighted ? Palette.NoteText
+                        : ColoredDigits ? digitColors[digit]
+                        : Palette.NoteHighlight;
                     DrawCentered(
-                        font,
+                        highlighted && ColoredDigits ? _boldFont : font,
                         noteRect,
                         layout.Symbol(digit),
                         noteSize,
-                        digit == selectedValue ? NoteHighlight : NoteText
+                        noteColor
                     );
                 }
             }
@@ -331,7 +364,7 @@ public partial class SudokuBoard : Control
             {
                 continue;
             }
-            DrawGridLine(origin, side, line * cellSize, ThinLine, 1f);
+            DrawGridLine(origin, side, line * cellSize, Palette.ThinLine, 1f);
         }
         for (int line = 0; line <= size; line += boxSize)
         {
@@ -339,7 +372,18 @@ public partial class SudokuBoard : Control
                 line == 0 ? 1.5f
                 : line == size ? -1.5f
                 : 0f;
-            DrawGridLine(origin, side, line * cellSize + inset, ThickLine, 3f);
+            DrawGridLine(origin, side, line * cellSize + inset, Palette.ThickLine, 3f);
+        }
+
+        if (ColoredDigits && Selected >= 0)
+        {
+            var ring = new Rect2(
+                origin
+                    + new Vector2(layout.Col(Selected) * cellSize, layout.Row(Selected) * cellSize),
+                cellSize,
+                cellSize
+            );
+            DrawRect(ring.Grow(-2f), Palette.SelectedBg, false, 3f);
         }
     }
 

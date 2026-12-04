@@ -86,7 +86,7 @@ public class SavedGameTests
     {
         SudokuGame original = PlayedGame();
 
-        SavedGame save = SavedGame.FromJson(original.Save(42).ToJson());
+        var save = SavedGame.FromJson(original.Save(42).ToJson());
 
         Assert.NotNull(save);
         var game = new SudokuGame();
