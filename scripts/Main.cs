@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using Godot;
 
 namespace Sudoku;
@@ -41,6 +42,8 @@ public partial class Main : Control
     private Label _timerLabel;
     private Label _statusLabel;
     private Button _continueButton;
+    private Button _startButton;
+    private bool _generating;
     private VBoxContainer _actions;
     private MarginContainer _margin;
     private ColorRect _background;
@@ -225,11 +228,34 @@ public partial class Main : Control
         return _game.Layout.ValueOf(symbol);
     }
 
-    private void StartNewGame()
+    /// <summary>
+    /// Generates a puzzle on a worker thread (hard 16×16 puzzles can take a few seconds), with
+    /// the Start button showing that it is busy, then enters the game unless the player has left
+    /// the new game screen meanwhile.
+    /// </summary>
+    private async void StartNewGame()
     {
+        if (_generating)
+        {
+            return;
+        }
         var difficulty = (Difficulty)_difficulty.Selected;
         SudokuLayout layout = Layouts[_size.Selected];
-        _game.NewGame(layout, difficulty, _random);
+        var random = new Random(_random.Next());
+        _generating = true;
+        _startButton.Disabled = true;
+        _startButton.Text = "Generating…";
+        (int[] puzzle, int[] solution) = await Task.Run(() =>
+            SudokuGenerator.Generate(layout, difficulty, random)
+        );
+        _generating = false;
+        _startButton.Disabled = false;
+        _startButton.Text = "Start";
+        if (!_newGameScreen.Visible)
+        {
+            return;
+        }
+        _game.Load(puzzle, solution, difficulty);
         EnterGame(
             0,
             $"New {difficulty} {layout.Size}×{layout.Size} puzzle with {_game.GivenCount} givens."
@@ -782,7 +808,8 @@ public partial class Main : Control
         options.AddChild(MakeMenuLabel("Board size"));
         options.AddChild(_size);
 
-        column.AddChild(MakeMenuButton("Start", StartNewGame));
+        _startButton = MakeMenuButton("Start", StartNewGame);
+        column.AddChild(_startButton);
         column.AddChild(MakeMenuButton("Back to menu", () => ShowScreen(_menuScreen)));
         return WrapCentered(column);
     }
