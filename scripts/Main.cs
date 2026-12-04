@@ -18,12 +18,18 @@ public partial class Main : Control
     private const string SavePath = "user://savegame.json";
 
     /// <summary>
+    /// Where the player's settings are kept (see SaveSettings).
+    /// </summary>
+    private const string SettingsPath = "user://settings.json";
+
+    /// <summary>
     /// Layouts offered in the size picker, in its item order.
     /// </summary>
     private static readonly SudokuLayout[] Layouts = [SudokuLayout.Classic, SudokuLayout.Large];
 
     private readonly SudokuGame _game = new();
     private readonly Random _random = new();
+    private GameSettings _settings = new();
     private Button[] _digitButtons = [];
 
     private SudokuBoard _board;
@@ -41,6 +47,7 @@ public partial class Main : Control
     // Screens: children of _margin, one visible at a time (see ShowScreen).
     private Control _menuScreen;
     private Control _newGameScreen;
+    private Control _settingsScreen;
     private Control _gameScreen;
 
     private double _elapsed;
@@ -54,6 +61,7 @@ public partial class Main : Control
 
     public override void _Ready()
     {
+        LoadSettings();
         BuildUi();
         Resized += OnResized;
         // The Android back button steps back through the screens (see GoBack) instead of
@@ -168,6 +176,10 @@ public partial class Main : Control
         {
             OnHint();
         }
+        else if (code == Key.C)
+        {
+            OnCheck();
+        }
         else
         {
             handled = false;
@@ -276,6 +288,36 @@ public partial class Main : Control
         _continueButton.Disabled = false;
     }
 
+    /// <summary>
+    /// Reads <see cref="SettingsPath"/>; the defaults if it is missing or unreadable.
+    /// </summary>
+    private void LoadSettings()
+    {
+        string json = FileAccess.FileExists(SettingsPath)
+            ? FileAccess.GetFileAsString(SettingsPath)
+            : "";
+        _settings = GameSettings.FromJson(json);
+    }
+
+    private void SaveSettings()
+    {
+        using var file = FileAccess.Open(SettingsPath, FileAccess.ModeFlags.Write);
+        if (file is null)
+        {
+            GD.PushWarning($"Could not save the settings: {FileAccess.GetOpenError()}");
+            return;
+        }
+        file.StoreString(_settings.ToJson());
+    }
+
+    private void OnAutoCheckToggled(bool on)
+    {
+        _settings.AutoCheck = on;
+        _board.AutoCheck = on;
+        SaveSettings();
+        _board.QueueRedraw();
+    }
+
     private void DeleteSave()
     {
         if (FileAccess.FileExists(SavePath))
@@ -297,6 +339,7 @@ public partial class Main : Control
         }
         _menuScreen.Visible = screen == _menuScreen;
         _newGameScreen.Visible = screen == _newGameScreen;
+        _settingsScreen.Visible = screen == _settingsScreen;
         _gameScreen.Visible = screen == _gameScreen;
     }
 
@@ -349,6 +392,28 @@ public partial class Main : Control
                 + $"{layout.Symbol(_game.Values[cell])}."
         );
         AfterMove();
+    }
+
+    /// <summary>
+    /// Marks the wrong digits on the board until they are changed. Not a move: nothing is undone
+    /// or saved.
+    /// </summary>
+    private void OnCheck()
+    {
+        if (_solved)
+        {
+            return;
+        }
+        int mistakes = _game.Check();
+        SetStatus(
+            mistakes switch
+            {
+                0 => "No mistakes so far.",
+                1 => "1 mistake marked.",
+                _ => $"{mistakes} mistakes marked.",
+            }
+        );
+        _board.QueueRedraw();
     }
 
     private void AfterMove()
@@ -495,6 +560,8 @@ public partial class Main : Control
         _margin.AddChild(_menuScreen);
         _newGameScreen = BuildNewGameScreen();
         _margin.AddChild(_newGameScreen);
+        _settingsScreen = BuildSettingsScreen();
+        _margin.AddChild(_settingsScreen);
 
         var layout = new VBoxContainer();
         layout.AddThemeConstantOverride("separation", 12);
@@ -530,7 +597,7 @@ public partial class Main : Control
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
         layout.AddChild(aspect);
-        _board = new SudokuBoard { Game = _game };
+        _board = new SudokuBoard { Game = _game, AutoCheck = _settings.AutoCheck };
         aspect.AddChild(_board);
 
         // Controls: number pad on the left, action column on the right, centred under the board.
@@ -559,6 +626,7 @@ public partial class Main : Control
             MakeIconButton("erase", "Erase (Backspace)", OnErase),
             _notesButton,
             MakeIconButton("hint", "Hint (H)", OnHint),
+            MakeIconButton("check", "Check (C)", OnCheck),
         ];
         foreach (Button button in _actionButtons)
         {
@@ -578,8 +646,7 @@ public partial class Main : Control
 
     /// <summary>
     /// The main menu: the title and a column of Continue, New game and Settings buttons, centred.
-    /// Continue resumes the saved game and is disabled when there is none; Settings has no action
-    /// yet. The app version (<c>application/config/version</c>) is shown below the buttons.
+    /// Continue resumes the saved game and is disabled when there is none. The app version (<c>application/config/version</c>) is shown below the buttons.
     /// </summary>
     private Control BuildMenuScreen()
     {
@@ -588,7 +655,7 @@ public partial class Main : Control
         _continueButton.Disabled = !FileAccess.FileExists(SavePath);
         column.AddChild(_continueButton);
         column.AddChild(MakeMenuButton("New game", () => ShowScreen(_newGameScreen)));
-        column.AddChild(MakeMenuButton("Settings", null));
+        column.AddChild(MakeMenuButton("Settings", () => ShowScreen(_settingsScreen)));
 
         string version = ProjectSettings.GetSetting("application/config/version").AsString();
         var versionLabel = new Label
@@ -634,6 +701,30 @@ public partial class Main : Control
         options.AddChild(_size);
 
         column.AddChild(MakeMenuButton("Start", StartNewGame));
+        column.AddChild(MakeMenuButton("Back to menu", () => ShowScreen(_menuScreen)));
+        return WrapCentered(column);
+    }
+
+    /// <summary>
+    /// The settings screen: an Auto-check toggle, saved as soon as it changes, and a button that
+    /// returns to the main menu.
+    /// </summary>
+    private Control BuildSettingsScreen()
+    {
+        VBoxContainer column = MakeMenuColumn("Settings", 36);
+
+        var autoCheck = new CheckButton
+        {
+            Text = "Auto-check mistakes",
+            ButtonPressed = _settings.AutoCheck,
+            FocusMode = FocusModeEnum.None,
+            CustomMinimumSize = new Vector2(0, 48),
+            TooltipText = "Show wrong digits as soon as they are entered.",
+        };
+        autoCheck.AddThemeFontSizeOverride("font_size", 20);
+        autoCheck.Toggled += OnAutoCheckToggled;
+        column.AddChild(autoCheck);
+
         column.AddChild(MakeMenuButton("Back to menu", () => ShowScreen(_menuScreen)));
         return WrapCentered(column);
     }
