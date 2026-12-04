@@ -93,7 +93,7 @@ public sealed class SudokuLayout
         var peers = new int[CellCount][];
         for (int cell = 0; cell < CellCount; cell++)
         {
-            var list = new List<int>();
+            List<int> list = [];
             for (int other = 0; other < CellCount; other++)
             {
                 if (other != cell && ArePeers(cell, other))

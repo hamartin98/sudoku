@@ -48,6 +48,7 @@ CSharpier handles layout; these rules cover what it doesn't enforce.
   /// </summary>
   ```
 - Names (locals, parameters, loop counters, lambda parameters, fields) are at least 3 characters and meaningful: `cell`, `row`, `col`, `digit`, `random` — not `i`, `r`, `c`, `d`, `rng`.
+- Initialize collections with collection expressions (`[...]`), not `new[] { ... }`, `new T[] { ... }`, `new List<T>()` or `Array.Empty<T>()`: `Button[] buttons = [];`, `List<int> peers = [];`, `_buttons = [first, second];`. A collection expression needs a target type, so declare the type instead of `var` (`List<int> list = [];`), and put one that a `foreach` loops over in a typed local first.
 - Every `if`/`else` body is wrapped in `{ }`, even a single statement like `return;`. Loop bodies (`for`, `foreach`, `while`) follow the same rule.
 
 ## Configuration notes

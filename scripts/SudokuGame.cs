@@ -125,7 +125,7 @@ public class SudokuGame
         }
         else
         {
-            var candidates = new List<int>();
+            List<int> candidates = [];
             for (int cell = 0; cell < Layout.CellCount; cell++)
             {
                 if (CanEdit(cell) && Values[cell] != Solution[cell])

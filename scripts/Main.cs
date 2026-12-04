@@ -14,18 +14,18 @@ public partial class Main : Control
     /// <summary>
     /// Layouts offered in the size picker, in its item order.
     /// </summary>
-    private static readonly SudokuLayout[] Layouts = { SudokuLayout.Classic, SudokuLayout.Large };
+    private static readonly SudokuLayout[] Layouts = [SudokuLayout.Classic, SudokuLayout.Large];
 
     private readonly SudokuGame _game = new();
     private readonly Random _random = new();
-    private Button[] _digitButtons = Array.Empty<Button>();
+    private Button[] _digitButtons = [];
 
     private SudokuBoard _board;
     private OptionButton _difficulty;
     private OptionButton _size;
     private GridContainer _pad;
     private Button _notesButton;
-    private Button[] _actionButtons = Array.Empty<Button>();
+    private Button[] _actionButtons = [];
     private Label _timerLabel;
     private Label _statusLabel;
     private VBoxContainer _actions;
@@ -285,7 +285,8 @@ public partial class Main : Control
         var margin = new MarginContainer();
         AddChild(margin);
         margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        foreach (string side in new[] { "left", "right", "top", "bottom" })
+        string[] sides = ["left", "right", "top", "bottom"];
+        foreach (string side in sides)
         {
             margin.AddThemeConstantOverride($"margin_{side}", OuterMargin);
         }
@@ -370,13 +371,13 @@ public partial class Main : Control
         _notesButton.ToggleMode = true;
         _notesButton.AddThemeColorOverride("icon_pressed_color", new Color("ffd479"));
         _notesButton.AddThemeColorOverride("icon_hover_pressed_color", new Color("ffd479"));
-        _actionButtons = new[]
-        {
+        _actionButtons =
+        [
             MakeIconButton("undo", "Undo (Ctrl+Z)", OnUndo),
             MakeIconButton("erase", "Erase (Backspace)", OnErase),
             _notesButton,
             MakeIconButton("hint", "Hint (H)", OnHint),
-        };
+        ];
         foreach (Button button in _actionButtons)
         {
             button.CustomMinimumSize = new Vector2(0, 32);
