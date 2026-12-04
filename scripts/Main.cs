@@ -32,6 +32,11 @@ public partial class Main : Control
     private VBoxContainer _actions;
     private MarginContainer _margin;
 
+    // Screens: children of _margin, one visible at a time (see ShowScreen).
+    private Control _menuScreen;
+    private Control _newGameScreen;
+    private Control _gameScreen;
+
     private double _elapsed;
     private int _shownSeconds = -1;
     private bool _solved;
@@ -40,12 +45,12 @@ public partial class Main : Control
     {
         BuildUi();
         Resized += OnResized;
-        StartNewGame();
+        ShowScreen(_menuScreen);
     }
 
     public override void _Process(double delta)
     {
-        if (_solved)
+        if (_solved || !_gameScreen.Visible)
         {
             return;
         }
@@ -66,9 +71,23 @@ public partial class Main : Control
         }
 
         Key code = key.Keycode;
+        if (!_gameScreen.Visible)
+        {
+            if (_newGameScreen.Visible && code == Key.Escape)
+            {
+                ShowScreen(_menuScreen);
+                GetViewport().SetInputAsHandled();
+            }
+            return;
+        }
+
         bool handled = true;
 
-        if (code is Key.Up or Key.Down or Key.Left or Key.Right)
+        if (code == Key.Escape)
+        {
+            ShowScreen(_menuScreen);
+        }
+        else if (code is Key.Up or Key.Down or Key.Left or Key.Right)
         {
             MoveSelection(code);
         }
@@ -152,6 +171,18 @@ public partial class Main : Control
             $"New {difficulty} {layout.Size}×{layout.Size} puzzle with {_game.GivenCount} givens."
         );
         Refresh();
+        ShowScreen(_gameScreen);
+    }
+
+    /// <summary>
+    /// Shows one screen (menu, new game options or the game) and hides the others. The timer
+    /// only runs while the game screen is shown.
+    /// </summary>
+    private void ShowScreen(Control screen)
+    {
+        _menuScreen.Visible = screen == _menuScreen;
+        _newGameScreen.Visible = screen == _newGameScreen;
+        _gameScreen.Visible = screen == _gameScreen;
     }
 
     private void OnDigit(int digit)
@@ -217,7 +248,7 @@ public partial class Main : Control
                 var count => $"{count} hints",
             };
             SetStatus(
-                $"Solved in {FormatTime((int)_elapsed)} with {hints}! Press New game to play again."
+                $"Solved in {FormatTime((int)_elapsed)} with {hints}! Open the menu to play again."
             );
         }
         Refresh();
@@ -344,14 +375,22 @@ public partial class Main : Control
         _margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         ApplySafeArea();
 
+        _menuScreen = BuildMenuScreen();
+        _margin.AddChild(_menuScreen);
+        _newGameScreen = BuildNewGameScreen();
+        _margin.AddChild(_newGameScreen);
+
         var layout = new VBoxContainer();
         layout.AddThemeConstantOverride("separation", 12);
         _margin.AddChild(layout);
+        _gameScreen = layout;
 
-        // Top bar: title, timer, difficulty, new game.
+        // Top bar: menu, title, timer.
         var top = new HBoxContainer();
         top.AddThemeConstantOverride("separation", 10);
         layout.AddChild(top);
+
+        top.AddChild(MakeButton("Menu", () => ShowScreen(_menuScreen)));
 
         var title = new Label { Text = "Sudoku", VerticalAlignment = VerticalAlignment.Center };
         title.AddThemeFontSizeOverride("font_size", 28);
@@ -366,32 +405,6 @@ public partial class Main : Control
         };
         _timerLabel.AddThemeFontSizeOverride("font_size", 22);
         top.AddChild(_timerLabel);
-
-        _difficulty = new OptionButton
-        {
-            FocusMode = FocusModeEnum.None,
-            CustomMinimumSize = new Vector2(110, 44),
-        };
-        foreach (Difficulty difficulty in Enum.GetValues<Difficulty>())
-        {
-            _difficulty.AddItem(difficulty.ToString(), (int)difficulty);
-        }
-        _difficulty.Selected = (int)Difficulty.Medium;
-        top.AddChild(_difficulty);
-
-        _size = new OptionButton
-        {
-            FocusMode = FocusModeEnum.None,
-            CustomMinimumSize = new Vector2(80, 44),
-        };
-        foreach (SudokuLayout option in Layouts)
-        {
-            _size.AddItem($"{option.Size}×{option.Size}");
-        }
-        _size.Selected = 0;
-        top.AddChild(_size);
-
-        top.AddChild(MakeButton("New game", StartNewGame));
 
         // Board, kept square.
         var aspect = new AspectRatioContainer
@@ -445,6 +458,99 @@ public partial class Main : Control
             CustomMinimumSize = new Vector2(0, 48),
         };
         layout.AddChild(_statusLabel);
+    }
+
+    /// <summary>
+    /// The main menu: the title and a column of Continue, New game and Settings buttons, centred.
+    /// Continue and Settings have no action yet.
+    /// </summary>
+    private Control BuildMenuScreen()
+    {
+        VBoxContainer column = MakeMenuColumn("Sudoku", 48);
+        column.AddChild(MakeMenuButton("Continue", null));
+        column.AddChild(MakeMenuButton("New game", () => ShowScreen(_newGameScreen)));
+        column.AddChild(MakeMenuButton("Settings", null));
+        return WrapCentered(column);
+    }
+
+    /// <summary>
+    /// The new game screen: difficulty and board size pickers, a button that starts a game with
+    /// them and one that returns to the main menu. The pickers keep their choice between games.
+    /// </summary>
+    private Control BuildNewGameScreen()
+    {
+        VBoxContainer column = MakeMenuColumn("New game", 36);
+
+        var options = new GridContainer { Columns = 2 };
+        options.AddThemeConstantOverride("h_separation", 16);
+        options.AddThemeConstantOverride("v_separation", 12);
+        column.AddChild(options);
+
+        _difficulty = MakeMenuPicker();
+        foreach (Difficulty difficulty in Enum.GetValues<Difficulty>())
+        {
+            _difficulty.AddItem(difficulty.ToString(), (int)difficulty);
+        }
+        _difficulty.Selected = (int)Difficulty.Medium;
+        options.AddChild(MakeMenuLabel("Difficulty"));
+        options.AddChild(_difficulty);
+
+        _size = MakeMenuPicker();
+        foreach (SudokuLayout option in Layouts)
+        {
+            _size.AddItem($"{option.Size}×{option.Size}");
+        }
+        _size.Selected = 0;
+        options.AddChild(MakeMenuLabel("Board size"));
+        options.AddChild(_size);
+
+        column.AddChild(MakeMenuButton("Start", StartNewGame));
+        column.AddChild(MakeMenuButton("Back to menu", () => ShowScreen(_menuScreen)));
+        return WrapCentered(column);
+    }
+
+    private static VBoxContainer MakeMenuColumn(string heading, int fontSize)
+    {
+        var column = new VBoxContainer { CustomMinimumSize = new Vector2(260, 0) };
+        column.AddThemeConstantOverride("separation", 16);
+        var label = new Label { Text = heading, HorizontalAlignment = HorizontalAlignment.Center };
+        label.AddThemeFontSizeOverride("font_size", fontSize);
+        column.AddChild(label);
+        return column;
+    }
+
+    private static CenterContainer WrapCentered(Control content)
+    {
+        var center = new CenterContainer();
+        center.AddChild(content);
+        return center;
+    }
+
+    private static Button MakeMenuButton(string text, Action onPressed)
+    {
+        Button button = MakeButton(text, onPressed);
+        button.CustomMinimumSize = new Vector2(0, 56);
+        button.AddThemeFontSizeOverride("font_size", 22);
+        return button;
+    }
+
+    private static Label MakeMenuLabel(string text)
+    {
+        var label = new Label { Text = text, VerticalAlignment = VerticalAlignment.Center };
+        label.AddThemeFontSizeOverride("font_size", 20);
+        return label;
+    }
+
+    private static OptionButton MakeMenuPicker()
+    {
+        var picker = new OptionButton
+        {
+            FocusMode = FocusModeEnum.None,
+            CustomMinimumSize = new Vector2(140, 48),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        picker.AddThemeFontSizeOverride("font_size", 20);
+        return picker;
     }
 
     /// <summary>
