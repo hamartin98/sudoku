@@ -29,6 +29,7 @@ public partial class Main : Control
     private Label _timerLabel;
     private Label _statusLabel;
     private VBoxContainer _actions;
+    private MarginContainer _margin;
 
     private double _elapsed;
     private int _shownSeconds = -1;
@@ -37,7 +38,7 @@ public partial class Main : Control
     public override void _Ready()
     {
         BuildUi();
-        Resized += UpdateControlSizes;
+        Resized += OnResized;
         StartNewGame();
     }
 
@@ -266,7 +267,11 @@ public partial class Main : Control
     private void UpdateControlSizes()
     {
         int columns = _pad.Columns;
-        float available = Size.X - 2 * OuterMargin - (columns + 1) * ControlGap;
+        float available =
+            Size.X
+            - _margin.GetThemeConstant("margin_left")
+            - _margin.GetThemeConstant("margin_right")
+            - (columns + 1) * ControlGap;
         float side = Mathf.Max(44f, Mathf.Min(Size.Y * 0.24f / columns, available / (columns + 2)));
         foreach (Button button in _digitButtons)
         {
@@ -280,6 +285,41 @@ public partial class Main : Control
         }
     }
 
+    /// <summary>
+    /// Sets the outer margins to OuterMargin plus, on mobile, the parts of the screen covered by
+    /// the status bar, a camera cutout or the navigation bar. The game runs edge to edge
+    /// (immersive mode), so without this the top bar is drawn under the notification bar. The
+    /// safe area is in screen pixels, so it is scaled to the stretched viewport. On desktop the
+    /// safe area is the monitor's usable area, unrelated to the window, so it is ignored.
+    /// </summary>
+    private void ApplySafeArea()
+    {
+        float left = 0,
+            top = 0,
+            right = 0,
+            bottom = 0;
+        Vector2I screen = DisplayServer.WindowGetSize();
+        if (OS.HasFeature("mobile") && screen.X > 0 && screen.Y > 0)
+        {
+            Rect2I safe = DisplayServer.GetDisplaySafeArea();
+            Vector2 scale = Size / screen;
+            left = Mathf.Max(0, safe.Position.X) * scale.X;
+            top = Mathf.Max(0, safe.Position.Y) * scale.Y;
+            right = Mathf.Max(0, screen.X - safe.End.X) * scale.X;
+            bottom = Mathf.Max(0, screen.Y - safe.End.Y) * scale.Y;
+        }
+        _margin.AddThemeConstantOverride("margin_left", OuterMargin + (int)left);
+        _margin.AddThemeConstantOverride("margin_top", OuterMargin + (int)top);
+        _margin.AddThemeConstantOverride("margin_right", OuterMargin + (int)right);
+        _margin.AddThemeConstantOverride("margin_bottom", OuterMargin + (int)bottom);
+    }
+
+    private void OnResized()
+    {
+        ApplySafeArea();
+        UpdateControlSizes();
+    }
+
     // ---------- UI construction ----------
 
     private void BuildUi()
@@ -288,18 +328,15 @@ public partial class Main : Control
         AddChild(background);
         background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 
-        var margin = new MarginContainer();
-        AddChild(margin);
-        margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        string[] sides = ["left", "right", "top", "bottom"];
-        foreach (string side in sides)
-        {
-            margin.AddThemeConstantOverride($"margin_{side}", OuterMargin);
-        }
+        // Margins are set in ApplySafeArea.
+        _margin = new MarginContainer();
+        AddChild(_margin);
+        _margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        ApplySafeArea();
 
         var layout = new VBoxContainer();
         layout.AddThemeConstantOverride("separation", 12);
-        margin.AddChild(layout);
+        _margin.AddChild(layout);
 
         // Top bar: title, timer, difficulty, new game.
         var top = new HBoxContainer();
