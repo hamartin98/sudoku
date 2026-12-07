@@ -33,6 +33,12 @@ public partial class Main : Control
     private GameSettings _settings = new();
     private Button[] _digitButtons = [];
 
+    /// <summary>
+    /// The small count in the corner of each number pad button: how many of that value are
+    /// still to be placed.
+    /// </summary>
+    private Label[] _remainingLabels = [];
+
     private SudokuBoard _board;
     private OptionButton _difficulty;
     private OptionButton _size;
@@ -498,6 +504,26 @@ public partial class Main : Control
     }
 
     /// <summary>
+    /// Fills every empty cell's notes with its candidates; one move, undone as a whole.
+    /// </summary>
+    private void OnFillNotes()
+    {
+        if (_solved)
+        {
+            return;
+        }
+        if (_game.FillNotes())
+        {
+            SetStatus("Notes filled in. Undo to take them back.");
+            AfterMove();
+        }
+        else
+        {
+            SetStatus("The notes are already complete.");
+        }
+    }
+
+    /// <summary>
     /// Marks the wrong digits on the board until they are changed. Not a move: nothing is undone
     /// or saved.
     /// </summary>
@@ -568,8 +594,10 @@ public partial class Main : Control
         _board.QueueRedraw();
         for (int value = 1; value <= _digitButtons.Length; value++)
         {
-            _digitButtons[value - 1].Disabled =
-                _solved || _game.CountPlaced(value) >= _game.Layout.Size;
+            int remaining = _game.Remaining(value);
+            _digitButtons[value - 1].Disabled = _solved || remaining == 0;
+            // A finished value's button is disabled already; a 0 in its corner adds nothing.
+            _remainingLabels[value - 1].Text = remaining > 0 ? remaining.ToString() : "";
         }
     }
 
@@ -602,6 +630,12 @@ public partial class Main : Control
         {
             button.CustomMinimumSize = new Vector2(side, side);
             button.AddThemeFontSizeOverride("font_size", (int)(side * 0.42f));
+        }
+        foreach (Label label in _remainingLabels)
+        {
+            label.AddThemeFontSizeOverride("font_size", Math.Max(10, (int)(side * 0.18f)));
+            label.OffsetRight = -side * 0.08f;
+            label.OffsetBottom = -side * 0.04f;
         }
         _actions.CustomMinimumSize = new Vector2(side * 2, 0);
         foreach (Button button in _actionButtons)
@@ -732,6 +766,7 @@ public partial class Main : Control
             MakeIconButton("undo", "Undo (Ctrl+Z)", OnUndo),
             MakeIconButton("erase", "Erase (Backspace)", OnErase),
             _notesButton,
+            MakeIconButton("fillnotes", "Fill notes", OnFillNotes),
             MakeIconButton("hint", "Hint (H)", OnHint),
             MakeIconButton("check", "Check (C)", OnCheck),
         ];
@@ -863,8 +898,7 @@ public partial class Main : Control
     }
 
     /// <summary>
-    /// The hamburger button at the top left of the game screen. Its popup opens the settings
-    /// (coming back to the game) or returns to the main menu.
+    /// The hamburger button at the top left of the game screen. Its popup opens the settings (coming back to the game) or returns to the main menu.
     /// </summary>
     private MenuButton MakeGameMenu()
     {
@@ -977,12 +1011,26 @@ public partial class Main : Control
         SudokuLayout layout = _game.Layout;
         _pad.Columns = layout.BoxSize;
         _digitButtons = new Button[layout.Size];
+        _remainingLabels = new Label[layout.Size];
         for (int value = 1; value <= layout.Size; value++)
         {
             int pressedValue = value;
             Button button = MakeButton(layout.Symbol(value), () => OnDigit(pressedValue));
             _digitButtons[value - 1] = button;
             _pad.AddChild(button);
+
+            // Fills the button and sits in its bottom-right corner; margins and font size are
+            // set in UpdateControlSizes.
+            var remaining = new Label
+            {
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+                Modulate = new Color(1, 1, 1, 0.6f),
+            };
+            button.AddChild(remaining);
+            remaining.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            _remainingLabels[value - 1] = remaining;
         }
         ColorPad();
         UpdateControlSizes();

@@ -140,6 +140,7 @@ public class SudokuGame
         }
         PushUndo();
         Notes[cell] ^= 1 << digit;
+        Checked[cell] = false;
         return true;
     }
 
@@ -153,6 +154,46 @@ public class SudokuGame
         Values[cell] = 0;
         Notes[cell] = 0;
         Checked[cell] = false;
+        return true;
+    }
+
+    /// <summary>
+    /// Sets the notes of every empty cell to its candidates: the values not yet placed in its
+    /// row, column or box. Notes the player added or removed by hand are replaced. One move, so a
+    /// single <see cref="Undo"/> reverts it. Returns whether any note changed.
+    /// </summary>
+    public bool FillNotes()
+    {
+        int allValues = ((1 << Layout.Size) - 1) << 1;
+        int[] notes = new int[Layout.CellCount];
+        bool changed = false;
+        for (int cell = 0; cell < Layout.CellCount; cell++)
+        {
+            if (Values[cell] != 0)
+            {
+                continue;
+            }
+            int candidates = allValues;
+            foreach (int peer in Layout.Peers[cell])
+            {
+                candidates &= ~(1 << Values[peer]);
+            }
+            notes[cell] = candidates;
+            changed |= candidates != Notes[cell];
+        }
+        if (!changed)
+        {
+            return false;
+        }
+        PushUndo();
+        for (int cell = 0; cell < Layout.CellCount; cell++)
+        {
+            if (notes[cell] != Notes[cell])
+            {
+                Checked[cell] = false;
+            }
+        }
+        Notes = notes;
         return true;
     }
 
@@ -216,15 +257,24 @@ public class SudokuGame
     }
 
     /// <summary>
-    /// Marks every wrong cell (see <see cref="Checked"/>) and returns how many there are. Not a
-    /// move: it is not undone and changes no values.
+    /// True if the cell is empty and has notes, but none of them is its solution digit.
+    /// </summary>
+    public bool HasWrongNotes(int cell)
+    {
+        return Values[cell] == 0 && Notes[cell] != 0 && (Notes[cell] & (1 << Solution[cell])) == 0;
+    }
+
+    /// <summary>
+    /// Marks every cell with a wrong digit or wrong notes (see <see cref="Checked"/> and
+    /// <see cref="HasWrongNotes"/>) and returns how many there are. Not a move: it is not undone
+    /// and changes no values.
     /// </summary>
     public int Check()
     {
         int mistakes = 0;
         for (int cell = 0; cell < Layout.CellCount; cell++)
         {
-            Checked[cell] = IsWrong(cell);
+            Checked[cell] = IsWrong(cell) || HasWrongNotes(cell);
             if (Checked[cell])
             {
                 mistakes++;
@@ -234,13 +284,15 @@ public class SudokuGame
     }
 
     /// <summary>
-    /// True if the cell should be shown as a mistake: it is wrong and either
-    /// <paramref name="autoCheck"/> is on or the last <see cref="Check"/> marked it. A mark left
-    /// on a cell whose wrong digit was undone back into place shows again, as it is still wrong.
+    /// True if the cell should be shown as a mistake: it holds a wrong digit and either
+    /// <paramref name="autoCheck"/> is on or the last <see cref="Check"/> marked it, or it has
+    /// wrong notes that the last check marked (auto-check leaves notes alone). A mark left on a
+    /// cell whose wrong digit was undone back into place shows again, as it is still wrong.
     /// </summary>
     public bool ShowsMistake(int cell, bool autoCheck)
     {
-        return IsWrong(cell) && (autoCheck || Checked[cell]);
+        return (IsWrong(cell) && (autoCheck || Checked[cell]))
+            || (HasWrongNotes(cell) && Checked[cell]);
     }
 
     /// <summary>
@@ -289,6 +341,16 @@ public class SudokuGame
             }
         }
         return count;
+    }
+
+    /// <summary>
+    /// How many more times <paramref name="digit"/> can be placed: the grid holds it
+    /// <see cref="SudokuLayout.Size"/> times, less the cells showing it now (wrong entries
+    /// included, as the player sees them), never below 0.
+    /// </summary>
+    public int Remaining(int digit)
+    {
+        return Math.Max(0, Layout.Size - CountPlaced(digit));
     }
 
     private void ClearNoteFromPeers(int cell, int digit)
