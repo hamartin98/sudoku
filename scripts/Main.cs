@@ -14,6 +14,16 @@ public partial class Main : Control
     private const float KeyZoomStep = 1.5f;
 
     /// <summary>
+    /// How long a number pad button must be held to enter its number even in notes mode.
+    /// </summary>
+    private const double LongPressSeconds = 0.5;
+
+    /// <summary>
+    /// How long the phone vibrates when a long press enters a number, in milliseconds.
+    /// </summary>
+    private const int LongPressVibrationMs = 40;
+
+    /// <summary>
     /// Where the game in progress is kept between runs (see SaveProgress).
     /// </summary>
     private const string SavePath = "user://savegame.json";
@@ -38,6 +48,18 @@ public partial class Main : Control
     /// still to be placed.
     /// </summary>
     private Label[] _remainingLabels = [];
+
+    /// <summary>
+    /// Fires when a number pad button has been held for LongPressSeconds (see StartLongPress).
+    /// </summary>
+    private Timer _longPressTimer;
+    private int _longPressValue;
+
+    /// <summary>
+    /// Whether the current press of a number pad button was a long press that already entered
+    /// its number, so releasing the button does nothing.
+    /// </summary>
+    private bool _longPressDone;
 
     private SudokuBoard _board;
     private OptionButton _difficulty;
@@ -467,6 +489,45 @@ public partial class Main : Control
         }
     }
 
+    /// <summary>
+    /// A number pad button went down: holding it for LongPressSeconds enters its number (see
+    /// OnLongPress); releasing it sooner acts like a key press (see OnPadReleased).
+    /// </summary>
+    private void StartLongPress(int digit)
+    {
+        _longPressValue = digit;
+        _longPressDone = false;
+        _longPressTimer.Start();
+    }
+
+    /// <summary>
+    /// A number pad button was held: enters its number, even in notes mode, with a short
+    /// vibration on phones.
+    /// </summary>
+    private void OnLongPress()
+    {
+        _longPressDone = true;
+        if (!_solved && _board.Selected >= 0 && _game.SetValue(_board.Selected, _longPressValue))
+        {
+            // A short buzz on phones (needs the Android vibrate permission), so the player
+            // feels that the number went in without lifting their finger.
+            Input.VibrateHandheld(LongPressVibrationMs);
+            AfterMove();
+        }
+    }
+
+    /// <summary>
+    /// A number pad button was released after a short press: enters its number or, in notes
+    /// mode, toggles its note.
+    /// </summary>
+    private void OnPadReleased()
+    {
+        if (!_longPressDone)
+        {
+            OnDigit(_longPressValue);
+        }
+    }
+
     private void OnErase()
     {
         if (!_solved && _game.Erase(_board.Selected))
@@ -754,6 +815,9 @@ public partial class Main : Control
         _pad.AddThemeConstantOverride("h_separation", ControlGap);
         _pad.AddThemeConstantOverride("v_separation", ControlGap);
         controls.AddChild(_pad);
+        _longPressTimer = new Timer { OneShot = true, WaitTime = LongPressSeconds };
+        _longPressTimer.Timeout += OnLongPress;
+        AddChild(_longPressTimer);
 
         // Actions, stacked beside the number pad and stretched to its height.
         _actions = new VBoxContainer();
@@ -1015,7 +1079,9 @@ public partial class Main : Control
         for (int value = 1; value <= layout.Size; value++)
         {
             int pressedValue = value;
-            Button button = MakeButton(layout.Symbol(value), () => OnDigit(pressedValue));
+            Button button = MakeButton(layout.Symbol(value), OnPadReleased);
+            button.ButtonDown += () => StartLongPress(pressedValue);
+            button.ButtonUp += _longPressTimer.Stop;
             _digitButtons[value - 1] = button;
             _pad.AddChild(button);
 

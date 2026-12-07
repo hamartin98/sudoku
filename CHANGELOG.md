@@ -12,6 +12,8 @@ first; the top entry must match `config/version` in `project.godot`.
   only at entered numbers.
 - Each number pad button shows, in its corner, how many of that number are still to be
   placed.
+- In notes mode, holding a number pad button for half a second enters the number instead of
+  adding a note. Phones give a short vibration when it does.
 
 ## 0.8.0
 
