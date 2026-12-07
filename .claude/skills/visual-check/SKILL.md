@@ -57,7 +57,7 @@ Rebuild (`dotnet build Sudoku.csproj`), render, then **remove the setup code**, 
 ## What to look for
 
 - The board is square and fully visible at every size, with the thick 3×3 borders intact on all four edges.
-- Nothing is clipped or overlapping in the menu screens or the top bar (Menu, title, timer), the number pad or the action row.
+- Nothing is clipped or overlapping in the menu screens or the top bar (back, title, timer and pause, settings), the number pad or the action row.
 - The status text wraps rather than running off-screen, especially at 400 wide.
 - Digits and notes are centred in their cells and readable at the smallest board size.
 - Colours match their meaning: givens white, player entries blue, hints green, conflicts red, the selected cell and its peers highlighted.

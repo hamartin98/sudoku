@@ -155,6 +155,94 @@ public class SudokuGameTests
     }
 
     [Fact]
+    public void FillNotes_SetsCandidatesOfEmptyCells()
+    {
+        SudokuGame game = TestGrids.NewGame();
+
+        Assert.True(game.FillNotes());
+
+        // Row 0 has 5, 3, 7; column 2 has 8; the box has 5, 3, 6, 9, 8.
+        Assert.Equal((1 << 1) | (1 << 2) | (1 << 4), game.Notes[Empty]);
+        Assert.Equal(0, game.Notes[GivenCell]);
+        for (int cell = 0; cell < 81; cell++)
+        {
+            if (game.Values[cell] == 0)
+            {
+                Assert.NotEqual(0, game.Notes[cell] & (1 << game.Solution[cell]));
+            }
+        }
+    }
+
+    [Fact]
+    public void FillNotes_SkipsFilledCellsAndUsesPlacedDigits()
+    {
+        SudokuGame game = TestGrids.NewGame();
+        game.SetValue(Empty, 4);
+        int rowPeer = Empty + 1;
+
+        Assert.True(game.FillNotes());
+
+        Assert.Equal(0, game.Notes[Empty]);
+        Assert.Equal(0, game.Notes[rowPeer] & (1 << 4));
+    }
+
+    [Fact]
+    public void FillNotes_ReplacesHandMadeNotes()
+    {
+        SudokuGame game = TestGrids.NewGame();
+        game.ToggleNote(Empty, 9);
+
+        Assert.True(game.FillNotes());
+
+        Assert.Equal((1 << 1) | (1 << 2) | (1 << 4), game.Notes[Empty]);
+    }
+
+    [Fact]
+    public void FillNotes_AgainChangesNothing()
+    {
+        SudokuGame game = TestGrids.NewGame();
+        game.FillNotes();
+        int[] notes = (int[])game.Notes.Clone();
+
+        Assert.False(game.FillNotes());
+
+        Assert.Equal(notes, game.Notes);
+        Assert.True(game.Undo());
+        Assert.False(game.Undo());
+    }
+
+    [Fact]
+    public void FillNotes_UndoRestoresPreviousNotes()
+    {
+        SudokuGame game = TestGrids.NewGame();
+        game.ToggleNote(Empty, 9);
+
+        game.FillNotes();
+
+        Assert.True(game.Undo());
+        Assert.Equal(1 << 9, game.Notes[Empty]);
+        Assert.Equal(0, game.Notes[Empty + 1]);
+    }
+
+    [Fact]
+    public void FillNotes_LargeLayoutUsesValuesUpToSixteen()
+    {
+        var game = new SudokuGame();
+        game.NewGame(SudokuLayout.Large, Difficulty.Easy, new Random(5));
+
+        Assert.True(game.FillNotes());
+
+        for (int cell = 0; cell < SudokuLayout.Large.CellCount; cell++)
+        {
+            if (game.Values[cell] == 0)
+            {
+                Assert.NotEqual(0, game.Notes[cell] & (1 << game.Solution[cell]));
+                Assert.Equal(0, game.Notes[cell] & 1);
+            }
+        }
+    }
+
+    [Fact]
     public void Erase_ClearsValueAndNotes()
     {
         SudokuGame game = TestGrids.NewGame();
@@ -337,6 +425,44 @@ public class SudokuGameTests
     }
 
     [Fact]
+    public void Remaining_CountsDownAsDigitsArePlaced()
+    {
+        SudokuGame game = TestGrids.NewGame();
+        int givenFours = TestGrids.Puzzle.Count(value => value == 4);
+
+        Assert.Equal(9 - givenFours, game.Remaining(4));
+        game.SetValue(Empty, 4);
+        Assert.Equal(8 - givenFours, game.Remaining(4));
+        game.Undo();
+        Assert.Equal(9 - givenFours, game.Remaining(4));
+    }
+
+    [Fact]
+    public void Remaining_NeverBelowZero()
+    {
+        SudokuGame game = TestGrids.NewGame();
+        for (int cell = 0; cell < 81; cell++)
+        {
+            game.SetValue(cell, 4);
+        }
+
+        Assert.True(game.CountPlaced(4) > 9);
+        Assert.Equal(0, game.Remaining(4));
+    }
+
+    [Fact]
+    public void Remaining_SolvedGridHasNoneLeft()
+    {
+        var game = new SudokuGame();
+        game.Load(TestGrids.Solution, TestGrids.Solution);
+
+        for (int digit = 1; digit <= 9; digit++)
+        {
+            Assert.Equal(0, game.Remaining(digit));
+        }
+    }
+
+    [Fact]
     public void NewGame_LargeLayoutUsesSixteenValues()
     {
         var game = new SudokuGame();
@@ -481,6 +607,76 @@ public class SudokuGameTests
         Assert.False(game.Checked[Empty]);
         Assert.False(game.ShowsMistake(Empty, false));
         Assert.True(game.ShowsMistake(Empty, true));
+    }
+
+    [Fact]
+    public void HasWrongNotes_TrueOnlyWhenNotesMissTheSolution()
+    {
+        SudokuGame game = TestGrids.NewGame();
+        int other = Empty + 1;
+
+        Assert.False(game.HasWrongNotes(Empty));
+        game.ToggleNote(Empty, WrongDigit(Empty));
+        Assert.True(game.HasWrongNotes(Empty));
+        game.ToggleNote(Empty, TestGrids.Solution[Empty]);
+        Assert.False(game.HasWrongNotes(Empty));
+        Assert.False(game.HasWrongNotes(GivenCell));
+        game.SetValue(other, WrongDigit(other));
+        Assert.False(game.HasWrongNotes(other));
+    }
+
+    [Fact]
+    public void Check_MarksCellsWithWrongNotes()
+    {
+        SudokuGame game = TestGrids.NewGame();
+        int correct = Empty + 1;
+        game.ToggleNote(Empty, WrongDigit(Empty));
+        game.ToggleNote(correct, TestGrids.Solution[correct]);
+        game.ToggleNote(correct, WrongDigit(correct));
+
+        Assert.Equal(1, game.Check());
+        Assert.True(game.Checked[Empty]);
+        Assert.False(game.Checked[correct]);
+    }
+
+    [Fact]
+    public void ShowsMistake_WrongNotesOnlyAfterCheck()
+    {
+        SudokuGame game = TestGrids.NewGame();
+        game.ToggleNote(Empty, WrongDigit(Empty));
+
+        Assert.False(game.ShowsMistake(Empty, true));
+        game.Check();
+        Assert.True(game.ShowsMistake(Empty, false));
+        Assert.True(game.ShowsMistake(Empty, true));
+    }
+
+    [Fact]
+    public void ToggleNote_ClearsCheckMark()
+    {
+        SudokuGame game = TestGrids.NewGame();
+        game.ToggleNote(Empty, WrongDigit(Empty));
+        game.Check();
+
+        game.ToggleNote(Empty, TestGrids.Solution[Empty]);
+
+        Assert.False(game.Checked[Empty]);
+        Assert.False(game.ShowsMistake(Empty, false));
+    }
+
+    [Fact]
+    public void FillNotes_ClearsCheckMarksOfChangedNotes()
+    {
+        SudokuGame game = TestGrids.NewGame();
+        int wrongCell = Empty + 1;
+        game.ToggleNote(Empty, WrongDigit(Empty));
+        game.SetValue(wrongCell, WrongDigit(wrongCell));
+        game.Check();
+
+        game.FillNotes();
+
+        Assert.False(game.Checked[Empty]);
+        Assert.True(game.Checked[wrongCell]);
     }
 
     [Fact]

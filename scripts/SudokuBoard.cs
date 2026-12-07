@@ -342,7 +342,8 @@ public partial class SudokuBoard : Control
                     );
                     bool highlighted = digit == selectedValue;
                     Color noteColor =
-                        !highlighted ? Palette.NoteText
+                        error ? Palette.ConflictText
+                        : !highlighted ? Palette.NoteText
                         : ColoredDigits ? digitColors[digit]
                         : Palette.NoteHighlight;
                     DrawCentered(
