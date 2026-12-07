@@ -4,6 +4,14 @@ Versions follow [Semantic Versioning](https://semver.org): a new feature raises 
 version, a fix alone raises the patch version. Each entry starts with `## <version>`, newest
 first; the top entry must match `config/version` in `project.godot`.
 
+## 0.10.0
+
+- The game screen's menu button is replaced by a back button to the main menu on the left
+  and a settings button on the right.
+- A pause button next to the timer stops the clock and covers the board until the game is
+  resumed, by the same button, by tapping the board or with the P key.
+- On phones, the game pauses by itself when the app goes to the background.
+
 ## 0.9.0
 
 - Fill notes button, next to Hint, writes every possible number into the notes of each

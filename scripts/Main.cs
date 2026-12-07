@@ -68,6 +68,15 @@ public partial class Main : Control
     private Button _notesButton;
     private Button[] _actionButtons = [];
     private Label _timerLabel;
+    private Button _pauseButton;
+    private Texture2D _pauseIcon;
+    private Texture2D _playIcon;
+
+    /// <summary>
+    /// Covers the board while the game is paused, so it can't be studied with the clock stopped;
+    /// pressing it resumes the game.
+    /// </summary>
+    private Button _pausedOverlay;
     private Label _statusLabel;
     private Button _continueButton;
     private Button _startButton;
@@ -93,6 +102,17 @@ public partial class Main : Control
     private bool _solved;
 
     /// <summary>
+    /// Whether the player has paused the game: the clock stops, the board is covered and no
+    /// moves can be made until it is resumed (see SetPaused).
+    /// </summary>
+    private bool _paused;
+
+    /// <summary>
+    /// Whether moves can be made: the game is neither solved nor paused.
+    /// </summary>
+    private bool CanPlay => !_solved && !_paused;
+
+    /// <summary>
     /// True once a game has been started or continued in this run, so there is one to save.
     /// </summary>
     private bool _hasGame;
@@ -110,7 +130,8 @@ public partial class Main : Control
 
     /// <summary>
     /// Saves the game when the window is closed or, on mobile, when the app goes to the
-    /// background (it may be killed there without a close notification). The Android back
+    /// background (it may be killed there without a close notification); going to the
+    /// background also pauses a game in progress. The Android back
     /// button goes back one screen, and quits from the main menu.
     /// </summary>
     public override void _Notification(int what)
@@ -118,6 +139,17 @@ public partial class Main : Control
         if (what is (int)NotificationWMCloseRequest or (int)NotificationApplicationPaused)
         {
             SaveProgress();
+            // Coming back to the app shows the game paused, so the player finds the board
+            // covered and the clock stopped instead of losing track of the game.
+            if (
+                what == NotificationApplicationPaused
+                && _gameScreen.Visible
+                && !_solved
+                && !_paused
+            )
+            {
+                SetPaused(true);
+            }
         }
         else if (what == NotificationWMGoBackRequest && !GoBack())
         {
@@ -153,7 +185,7 @@ public partial class Main : Control
 
     public override void _Process(double delta)
     {
-        if (_solved || !_gameScreen.Visible)
+        if (!CanPlay || !_gameScreen.Visible)
         {
             return;
         }
@@ -188,6 +220,15 @@ public partial class Main : Control
         if (code == Key.Escape)
         {
             GoBack();
+        }
+        else if (code == Key.P && !key.Echo)
+        {
+            OnPauseToggled();
+        }
+        else if (_paused)
+        {
+            // Nothing else works until the game is resumed.
+            handled = false;
         }
         else if (code is Key.Up or Key.Down or Key.Left or Key.Right)
         {
@@ -325,6 +366,7 @@ public partial class Main : Control
         _elapsed = elapsed;
         _shownSeconds = -1;
         _solved = false;
+        SetPaused(false);
         _notesButton.ButtonPressed = false;
 
         _board.ResetZoom();
@@ -417,6 +459,17 @@ public partial class Main : Control
         _background.Color = palette.Background;
         _notesButton.AddThemeColorOverride("icon_pressed_color", palette.Accent);
         _notesButton.AddThemeColorOverride("icon_hover_pressed_color", palette.Accent);
+        var overlayStyle = new StyleBoxFlat
+        {
+            BgColor = palette.BoardBg,
+            BorderColor = palette.ThickLine,
+        };
+        overlayStyle.SetBorderWidthAll(3);
+        string[] overlayStates = ["normal", "hover", "pressed", "hover_pressed", "focus"];
+        foreach (string state in overlayStates)
+        {
+            _pausedOverlay.AddThemeStyleboxOverride(state, overlayStyle);
+        }
         _board.Palette = palette;
         ColorPad();
         _board.QueueRedraw();
@@ -476,7 +529,7 @@ public partial class Main : Control
 
     private void OnDigit(int digit)
     {
-        if (_solved || _board.Selected < 0)
+        if (!CanPlay || _board.Selected < 0)
         {
             return;
         }
@@ -507,7 +560,7 @@ public partial class Main : Control
     private void OnLongPress()
     {
         _longPressDone = true;
-        if (!_solved && _board.Selected >= 0 && _game.SetValue(_board.Selected, _longPressValue))
+        if (CanPlay && _board.Selected >= 0 && _game.SetValue(_board.Selected, _longPressValue))
         {
             // A short buzz on phones (needs the Android vibrate permission), so the player
             // feels that the number went in without lifting their finger.
@@ -530,7 +583,7 @@ public partial class Main : Control
 
     private void OnErase()
     {
-        if (!_solved && _game.Erase(_board.Selected))
+        if (CanPlay && _game.Erase(_board.Selected))
         {
             AfterMove();
         }
@@ -538,7 +591,7 @@ public partial class Main : Control
 
     private void OnUndo()
     {
-        if (!_solved && _game.Undo())
+        if (CanPlay && _game.Undo())
         {
             AfterMove();
         }
@@ -546,7 +599,7 @@ public partial class Main : Control
 
     private void OnHint()
     {
-        if (_solved)
+        if (!CanPlay)
         {
             return;
         }
@@ -569,7 +622,7 @@ public partial class Main : Control
     /// </summary>
     private void OnFillNotes()
     {
-        if (_solved)
+        if (!CanPlay)
         {
             return;
         }
@@ -590,7 +643,7 @@ public partial class Main : Control
     /// </summary>
     private void OnCheck()
     {
-        if (_solved)
+        if (!CanPlay)
         {
             return;
         }
@@ -618,7 +671,7 @@ public partial class Main : Control
                 var count => $"{count} hints",
             };
             SetStatus(
-                $"Solved in {FormatTime((int)_elapsed)} with {hints}! Open the menu to play again."
+                $"Solved in {FormatTime((int)_elapsed)} with {hints}! Go back to the menu to play again."
             );
         }
         SaveProgress();
@@ -656,10 +709,37 @@ public partial class Main : Control
         for (int value = 1; value <= _digitButtons.Length; value++)
         {
             int remaining = _game.Remaining(value);
-            _digitButtons[value - 1].Disabled = _solved || remaining == 0;
+            _digitButtons[value - 1].Disabled = !CanPlay || remaining == 0;
             // A finished value's button is disabled already; a 0 in its corner adds nothing.
             _remainingLabels[value - 1].Text = remaining > 0 ? remaining.ToString() : "";
         }
+        foreach (Button button in _actionButtons)
+        {
+            button.Disabled = _paused;
+        }
+        _pauseButton.Disabled = _solved;
+    }
+
+    private void OnPauseToggled()
+    {
+        if (!_solved)
+        {
+            SetPaused(!_paused);
+        }
+    }
+
+    /// <summary>
+    /// Pauses or resumes the game: while paused the clock stops, the board is covered and the
+    /// number pad and actions are disabled. Not saved; a game always starts or continues running.
+    /// </summary>
+    private void SetPaused(bool paused)
+    {
+        _paused = paused;
+        _longPressTimer.Stop();
+        _pauseButton.Icon = paused ? _playIcon : _pauseIcon;
+        _pauseButton.TooltipText = paused ? "Resume (P)" : "Pause (P)";
+        _pausedOverlay.Visible = paused;
+        Refresh();
     }
 
     private void SetStatus(string text)
@@ -767,26 +847,34 @@ public partial class Main : Control
         _margin.AddChild(layout);
         _gameScreen = layout;
 
-        // Top bar: menu, title, timer.
+        // Top bar: back to the menu and the title on the left, the timer and its pause button
+        // in the middle, settings on the right.
         var top = new HBoxContainer();
         top.AddThemeConstantOverride("separation", 10);
         layout.AddChild(top);
 
-        top.AddChild(MakeGameMenu());
+        top.AddChild(MakeTopBarButton("back", "Back to main menu (Esc)", () => GoBack()));
 
         var title = new Label { Text = "Sudoku", VerticalAlignment = VerticalAlignment.Center };
         title.AddThemeFontSizeOverride("font_size", 28);
         top.AddChild(title);
 
+        top.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         _timerLabel = new Label
         {
             Text = "00:00",
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
         _timerLabel.AddThemeFontSizeOverride("font_size", 22);
         top.AddChild(_timerLabel);
+        _pauseIcon = GD.Load<Texture2D>("res://icons/pause.svg");
+        _playIcon = GD.Load<Texture2D>("res://icons/play.svg");
+        _pauseButton = MakeTopBarButton("pause", "Pause (P)", OnPauseToggled);
+        top.AddChild(_pauseButton);
+        top.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+
+        top.AddChild(MakeTopBarButton("settings", "Settings", () => OpenSettings(_gameScreen)));
 
         // Board, kept square.
         var aspect = new AspectRatioContainer
@@ -803,6 +891,12 @@ public partial class Main : Control
             ColoredDigits = _settings.ColoredDigits,
         };
         aspect.AddChild(_board);
+        // Drawn over the board while paused; its colours are set in ApplyTheme.
+        _pausedOverlay = MakeButton("Paused\nTap to resume", OnPauseToggled);
+        _pausedOverlay.TooltipText = "Resume (P)";
+        _pausedOverlay.Visible = false;
+        _pausedOverlay.AddThemeFontSizeOverride("font_size", 28);
+        aspect.AddChild(_pausedOverlay);
 
         // Controls: number pad on the left, action column on the right, centred under the board.
         // Button sizes are set in UpdateControlSizes.
@@ -962,39 +1056,14 @@ public partial class Main : Control
     }
 
     /// <summary>
-    /// The hamburger button at the top left of the game screen. Its popup opens the settings (coming back to the game) or returns to the main menu.
+    /// A square icon button for the game screen's top bar (back, pause, settings).
     /// </summary>
-    private MenuButton MakeGameMenu()
+    private static Button MakeTopBarButton(string icon, string tooltip, Action onPressed)
     {
-        const int SettingsId = 0;
-        const int MainMenuId = 1;
-        var menu = new MenuButton
-        {
-            Icon = GD.Load<Texture2D>("res://icons/menu.svg"),
-            IconAlignment = HorizontalAlignment.Center,
-            ExpandIcon = true,
-            FocusMode = FocusModeEnum.None,
-            CustomMinimumSize = new Vector2(44, 44),
-            TooltipText = "Menu",
-            Flat = false,
-        };
-        menu.AddThemeConstantOverride("icon_max_width", 24);
-        PopupMenu popup = menu.GetPopup();
-        popup.AddThemeFontSizeOverride("font_size", 20);
-        popup.AddItem("Settings", SettingsId);
-        popup.AddItem("Back to main menu", MainMenuId);
-        popup.IdPressed += id =>
-        {
-            if (id == SettingsId)
-            {
-                OpenSettings(_gameScreen);
-            }
-            else if (id == MainMenuId)
-            {
-                ShowScreen(_menuScreen);
-            }
-        };
-        return menu;
+        Button button = MakeIconButton(icon, tooltip, onPressed);
+        button.CustomMinimumSize = new Vector2(44, 44);
+        button.AddThemeConstantOverride("icon_max_width", 24);
+        return button;
     }
 
     private static CheckButton MakeMenuToggle(
